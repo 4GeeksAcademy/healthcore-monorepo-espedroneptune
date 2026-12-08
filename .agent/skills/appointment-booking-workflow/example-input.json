@@ -1,0 +1,8 @@
+{
+  "patient_id": "PAT-00142",
+  "requested_date_time": "2026-12-15T14:00:00Z",
+  "appointment_type": "consultation",
+  "clinic_location_id": "LOC-TX-001",
+  "insurance_payer": "BCBS",
+  "patient_notes": "Prefers afternoon appointments"
+}

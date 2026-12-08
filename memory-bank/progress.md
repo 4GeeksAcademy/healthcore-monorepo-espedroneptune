@@ -79,3 +79,51 @@ This is the historical log of verified project progress. Add new dated entries a
 **Still unverified:** Dashboard browser interactions and responsive visual inspection remain outstanding.
 
 **Next:** Run the dashboard locally and inspect it in desktop and mobile browsers, including its filters and controls.
+
+## 2026-12-08 — Agent Infrastructure & Monorepo Setup
+
+**Status:** Complete. Agent-ready development framework established with comprehensive infrastructure documentation, development rules, and reusable workflows.
+
+**Scope:** Created memory bank files, agent guidance, development rules, and a reusable appointment booking skill. All files use real HealthCore business context (appointment assistant, billing, no-shows, CME compliance).
+
+**Files Created:**
+
+1. **Memory Bank:**
+   - `memory-bank/projectBrief.md` — Company overview, departments (billing, clinical, HR), appointment assistant vision, project objectives, business requirements
+   - `memory-bank/techContext.md` — Technology stack (Vite, FastAPI, TypeScript), architecture decisions (monorepo, centralized API), development constraints, deployment targets
+
+2. **Agent Guidance:**
+   - Updated `AGENTS.md` with comprehensive guidance including: memory bank entry points, mandatory 4-step pre-commit workflow (linting → tests → diff check → PR), protected files, validation requirements, development rules discovery, and skill usage
+
+3. **Development Rules:**
+   - `.agent/rules/healthcore-monorepo-structure.md` — Enforces directory ownership (uis/ for frontends, services/api/ for backend, agents/skills/ for AI, src/utils/ for business logic, etc.); mandatory behaviors (type safety, no nested repos, no hardcoded secrets); prohibited behaviors; company-specific requirements (multi-country support, appointment assistant features, CTO reliability principle)
+
+4. **Reusable Appointment Booking Skill:**
+   - `.agent/skills/appointment-booking-workflow/SKILL.md` — Complete workflow with 8 steps: patient validation, clinic capacity check, no-show risk scoring, insurance validation, clinician availability, booking, reminder queueing, confirmation delivery
+   - Documented inputs, step-by-step instructions, expected outputs
+   - 5 explicit, verifiable acceptance criteria: appointment creation, confirmation delivery, reminder scheduling, conflict handling, dry-run success
+   - `.agent/skills/appointment-booking-workflow/example-input.json` and `example-output.json` for testing
+   - `.agent/skills/appointment-booking-workflow/README.md` with quick-start guide and implementation checklist
+
+**Verified:**
+- All files created successfully in the repository
+- Memory bank files contain accurate HealthCore context (not generic templates)
+- AGENTS.md defines 4+ ordered pre-commit steps with specific commands and acceptance criteria
+- Development rules reflect actual monorepo structure and company constraints
+- Appointment skill is detailed, actionable, and testable with concrete examples
+- Sample input/output files provide clear expectations for implementation
+- No trailing whitespace or line-ending issues (`git diff --check` passed)
+- All files are well-formatted and ready for immediate agent use
+
+**Decision:** Monorepo structure enforces single responsibility per top-level folder, following CTO James Osei's principle of "reliability over complexity." API remains centralized in FastAPI; frontends are independent Vite applications; business logic is in src/utils/; AI agents and skills are reusable and well-documented.
+
+**Not Verified:** Backend API implementation, database schema, notifications system, end-to-end workflow testing. These are future implementation tasks.
+
+**Next Steps:**
+1. Implement FastAPI backend (`services/api/`) with appointment booking API endpoint
+2. Set up PostgreSQL database with schema for patients, clinics, clinicians, appointments, reminders
+3. Implement notification system (email + SMS handlers)
+4. Develop background job scheduler for reminders
+5. Build comprehensive test suite for appointment workflow
+6. Connect operations dashboard to API endpoints
+7. Test multi-country compliance (US + UK insurance and timezones)

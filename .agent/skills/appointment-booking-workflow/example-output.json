@@ -1,0 +1,35 @@
+{
+  "status": "SUCCESS",
+  "appointment_id": "APT-20261215-00142-001",
+  "appointment_datetime": "2026-12-15T14:00:00Z",
+  "clinic_id": "LOC-TX-001",
+  "clinic_name": "HealthCore Austin",
+  "clinic_address": "1234 Main St, Austin, TX 78701",
+  "clinic_phone": "+1-512-555-0100",
+  "clinician_id": "CLI-00847",
+  "clinician_name": "Dr. Sarah Johnson",
+  "appointment_type": "consultation",
+  "confirmation_message": "Your appointment is confirmed for Monday, December 15, 2026 at 2:00 PM with Dr. Sarah Johnson at HealthCore Austin.",
+  "reminder_schedule": [
+    {
+      "type": "EMAIL_1_DAY",
+      "scheduled_datetime": "2026-12-14T14:00:00Z",
+      "status": "PENDING"
+    },
+    {
+      "type": "SMS_2_HOURS",
+      "scheduled_datetime": "2026-12-15T11:59:00Z",
+      "status": "PENDING"
+    }
+  ],
+  "next_steps": [
+    "You'll receive a reminder email 1 day before your appointment.",
+    "Arrive 15 minutes early to check in.",
+    "Bring your insurance card and photo ID.",
+    "If you need to reschedule, call +1-512-555-0100 at least 24 hours before your appointment."
+  ],
+  "cancellation_policy": "You can reschedule or cancel up to 24 hours before your appointment without penalty.",
+  "support_contact": "+1-512-555-0100",
+  "patient_no_show_risk_level": "MEDIUM",
+  "created_at": "2026-12-08T16:51:40Z"
+}
