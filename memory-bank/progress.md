@@ -79,3 +79,35 @@ This is the historical log of verified project progress. Add new dated entries a
 **Still unverified:** Dashboard browser interactions and responsive visual inspection remain outstanding.
 
 **Next:** Run the dashboard locally and inspect it in desktop and mobile browsers, including its filters and controls.
+
+## 2026-12-08 — Backend Architecture Proposal
+
+**Status:** Comprehensive backend architecture proposal completed and documented.
+
+**Scope:** Created `docs/ARCHITECTURE_PROPOSAL.md` (1,164 lines) with the following sections:
+
+1. **Company and system context:** HealthCore's business model (12 clinics, 600 visits/week, two countries), three pressing operational problems (billing denials, no-show costs, CME compliance), and four core data entities (claims, appointments, clinicians, locations).
+
+2. **Architectural pattern evaluation:** Evaluated MVC monolith, modular monolith (selected), microservices, and serverless. Selected **modular monolith** as the optimal pattern for HealthCore's current scale and team capacity.
+
+3. **Backend folder and module structure:** Proposed organization of `services/healthcore-api/` with domain-driven modules (appointments, billing, clinicians), clear separation of routers, schemas, models, services, and data access layers. Includes complete directory tree and responsibility descriptions.
+
+4. **FastAPI routers and endpoints:** Identified three business domains with 19 total endpoints organized by domain. Created endpoint table with business purpose, HTTP method, proposed URL, and endpoint purpose.
+
+5. **Initial technical decisions:** Documented and justified decisions on FastAPI, Pydantic validation, PostgreSQL + SQLAlchemy, environment-based configuration (Pydantic BaseSettings), error handling, authentication deferral, API versioning via `/api/v1/`, and testing strategy (unit + integration).
+
+6. **Frontend and backend separation:** Detailed how `uis/website` and `uis/backoffice` communicate with `services/healthcore-api` via REST API, JSON data exchange, environment variables, CORS configuration, and both development (Codespaces) and production deployment scenarios.
+
+7. **Risks and points of attention:** Identified two concrete architectural risks:
+   - **Risk 1 — Data privacy/HIPAA compliance:** Mitigation through encryption, logging controls, access control, and audit logging.
+   - **Risk 2 — Data integrity under concurrent updates:** Mitigation through optimistic locking, transactions, and testing.
+
+8. **Research references:** Explicitly cited three official FastAPI documentation sources and two domain-specific briefing documents, explaining how each influenced the proposal.
+
+9. **Conclusion:** Summarized the recommended architecture, why it fits HealthCore, and five critical decisions requiring CTO (James Osei) approval before implementation.
+
+**Verified:** Document exists at `docs/ARCHITECTURE_PROPOSAL.md` with complete content covering all required assignment sections. All sections reflect actual HealthCore business requirements, stakeholders (Tom Callahan, Marcus Reid, Diane Foster), and operational workflows. Research sources are explicitly cited and explained.
+
+**Not verified:** CTO approval of the proposed architecture and technical decisions.
+
+**Next:** Obtain CTO review and approval; proceed to Milestone 4 implementation of the FastAPI backend following this architecture.
