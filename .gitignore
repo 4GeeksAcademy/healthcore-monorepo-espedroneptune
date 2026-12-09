@@ -1,0 +1,5 @@
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+services/supplier_api/db.json

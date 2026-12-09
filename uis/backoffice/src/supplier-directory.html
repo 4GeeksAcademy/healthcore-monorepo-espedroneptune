@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supplier Directory - HealthCore Operations</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        /* Supplier Directory Specific Styles */
+        
+        .supplier-container {
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .supplier-header {
+            margin-bottom: 2rem;
+        }
+        
+        .supplier-header h1 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+        
+        .supplier-header p {
+            color: #666;
+            font-size: 1rem;
+        }
+        
+        /* Filter Section */
+        .supplier-filters {
+            background: #f5f5f5;
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+        
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        
+        .filter-group label {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.9rem;
+        }
+        
+        .filter-group select,
+        .filter-group input {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.95rem;
+        }
+        
+        .filter-group select:focus,
+        .filter-group input:focus {
+            outline: none;
+            border-color: #0066cc;
+            box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+        }
+        
+        .filter-clear {
+            padding: 0.5rem 1rem;
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: #333;
+        }
+        
+        .filter-clear:hover {
+            background: #e0e0e0;
+        }
+        
+        /* Tabs */
+        .tab-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .tab-button {
+            padding: 1rem;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-size: 1rem;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            color: #666;
+            transition: all 0.2s;
+        }
+        
+        .tab-button.active {
+            color: #0066cc;
+            border-bottom-color: #0066cc;
+        }
+        
+        .tab-button:hover {
+            color: #0066cc;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* Supplier Table */
+        .supplier-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .supplier-table thead {
+            background: #f5f5f5;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .supplier-table th {
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            font-size: 0.95rem;
+        }
+        
+        .supplier-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #eee;
+            color: #555;
+        }
+        
+        .supplier-table tbody tr:hover {
+            background: #f9f9f9;
+        }
+        
+        .supplier-name {
+            font-weight: 600;
+            color: #0066cc;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-suspended {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .rate-display {
+            font-family: monospace;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .categories-list {
+            display: flex;
+            gap: 0.25rem;
+            flex-wrap: wrap;
+        }
+        
+        .category-tag {
+            background: #e3f2fd;
+            color: #0066cc;
+            padding: 0.25rem 0.5rem;
+            border-radius: 3px;
+            font-size: 0.8rem;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: #0066cc;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #0052a3;
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+            border: 1px solid #ddd;
+        }
+        
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .btn-small {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.8rem;
+        }
+        
+        /* Forms */
+        .supplier-form {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+        
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.95rem;
+            font-family: inherit;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #0066cc;
+            box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+        }
+        
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .checkbox-item input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
+        
+        .checkbox-item label {
+            margin: 0;
+            font-weight: normal;
+            color: #555;
+        }
+        
+        .form-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+        
+        .form-buttons button {
+            flex: 1;
+        }
+        
+        /* Messages */
+        .message {
+            padding: 1rem;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        
+        .message.show {
+            display: block;
+        }
+        
+        .message-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .message-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .error-list {
+            list-style: none;
+            padding: 0;
+            margin: 0.5rem 0 0 0;
+        }
+        
+        .error-list li {
+            padding: 0.25rem 0;
+        }
+        
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: #999;
+        }
+        
+        .empty-state p {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+        }
+        
+        @media (max-width: 768px) {
+            .supplier-container {
+                padding: 1rem;
+            }
+            
+            .supplier-filters {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .filter-group select,
+            .filter-group input,
+            .filter-clear {
+                width: 100%;
+            }
+            
+            .supplier-table {
+                font-size: 0.9rem;
+            }
+            
+            .supplier-table th,
+            .supplier-table td {
+                padding: 0.75rem 0.5rem;
+            }
+            
+            .actions {
+                flex-direction: column;
+            }
+            
+            .supplier-form {
+                padding: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="supplier-container">
+        <div class="supplier-header">
+            <h1>Supplier Directory</h1>
+            <p>Manage healthcare suppliers across USA and UK locations</p>
+        </div>
+        
+        <!-- Tabs -->
+        <div class="tab-buttons">
+            <button class="tab-button active" data-tab="list">📋 Directory</button>
+            <button class="tab-button" data-tab="create">➕ Register Supplier</button>
+        </div>
+        
+        <!-- List Tab -->
+        <div class="tab-content active" id="list-tab">
+            <!-- Filters -->
+            <div class="supplier-filters">
+                <div class="filter-group">
+                    <label for="filter-country">Country</label>
+                    <select id="filter-country">
+                        <option value="">All Countries</option>
+                        <option value="USA">USA</option>
+                        <option value="UK">UK</option>
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label for="filter-category">Category</label>
+                    <select id="filter-category">
+                        <option value="">All Categories</option>
+                        <option value="medical_supplies">Medical Supplies</option>
+                        <option value="laboratory_services">Laboratory Services</option>
+                        <option value="pharmaceutical">Pharmaceutical</option>
+                        <option value="clinical_software">Clinical Software</option>
+                        <option value="it_infrastructure">IT Infrastructure</option>
+                        <option value="hr_and_payroll_software">HR & Payroll</option>
+                        <option value="cleaning_and_facilities">Cleaning & Facilities</option>
+                        <option value="patient_communication">Patient Communication</option>
+                        <option value="billing_and_coding_software">Billing & Coding</option>
+                        <option value="training_platforms">Training Platforms</option>
+                    </select>
+                </div>
+                
+                <button class="filter-clear" id="clear-filters">Clear Filters</button>
+            </div>
+            
+            <!-- Suppliers Table -->
+            <div id="suppliers-container" class="loading">Loading suppliers...</div>
+        </div>
+        
+        <!-- Create Form Tab -->
+        <div class="tab-content" id="create-tab">
+            <form class="supplier-form" id="supplier-form">
+                <div id="form-message" class="message"></div>
+                
+                <div class="form-group">
+                    <label for="form-name">Supplier Name *</label>
+                    <input type="text" id="form-name" name="name" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="form-country">Country *</label>
+                    <select id="form-country" name="country" required>
+                        <option value="">Select Country</option>
+                        <option value="USA">USA</option>
+                        <option value="UK">UK</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Service Categories * (select at least one)</label>
+                    <div class="checkbox-group">
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-medical" name="categories" value="medical_supplies">
+                            <label for="cat-medical">Medical Supplies</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-laboratory" name="categories" value="laboratory_services">
+                            <label for="cat-laboratory">Laboratory Services</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-pharmaceutical" name="categories" value="pharmaceutical">
+                            <label for="cat-pharmaceutical">Pharmaceutical</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-clinical" name="categories" value="clinical_software">
+                            <label for="cat-clinical">Clinical Software</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-it" name="categories" value="it_infrastructure">
+                            <label for="cat-it">IT Infrastructure</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-hr" name="categories" value="hr_and_payroll_software">
+                            <label for="cat-hr">HR & Payroll Software</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-cleaning" name="categories" value="cleaning_and_facilities">
+                            <label for="cat-cleaning">Cleaning & Facilities</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-communication" name="categories" value="patient_communication">
+                            <label for="cat-communication">Patient Communication</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-billing" name="categories" value="billing_and_coding_software">
+                            <label for="cat-billing">Billing & Coding Software</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="cat-training" name="categories" value="training_platforms">
+                            <label for="cat-training">Training Platforms</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="form-rate">Monthly Rate (USD/GBP) *</label>
+                    <input type="number" id="form-rate" name="monthly_rate" step="0.01" min="0.01" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="form-compliance">Compliance Agreement</label>
+                    <select id="form-compliance" name="compliance_agreement">
+                        <option value="">Not Applicable</option>
+                        <option value="BAA">BAA</option>
+                        <option value="DPA">DPA</option>
+                        <option value="both">Both</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="form-email">Contact Email</label>
+                    <input type="email" id="form-email" name="contact_email">
+                </div>
+                
+                <div class="form-group">
+                    <label for="form-renewal">Contract Renewal Date</label>
+                    <input type="date" id="form-renewal" name="contract_renewal_date">
+                </div>
+                
+                <div class="form-group">
+                    <label for="form-notes">Internal Notes</label>
+                    <textarea id="form-notes" name="notes"></textarea>
+                </div>
+                
+                <div class="form-buttons">
+                    <button type="submit" class="btn btn-primary">Register Supplier</button>
+                    <button type="reset" class="btn btn-secondary">Clear Form</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script src="supplier-directory.js"></script>
+</body>
+</html>

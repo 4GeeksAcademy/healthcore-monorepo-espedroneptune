@@ -1,0 +1,22 @@
+[project]
+name = "healthcore-monorepo"
+version = "1.0.0"
+description = "HealthCore Digital - Supplier Management System and Operations Dashboard"
+requires-python = ">=3.11"
+
+dependencies = [
+    "fastapi>=0.104.0",
+    "uvicorn>=0.24.0",
+    "pydantic>=2.0.0",
+    "tinydb>=4.8.0",
+]
+
+[project.scripts]
+seed = "services.supplier_api.seed:seed_database"
+
+[build-system]
+requires = ["flit_core >=3.2,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.uv]
+# UV will use this configuration for dependency management
