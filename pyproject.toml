@@ -14,9 +14,10 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0.0",
-    "httpx>=0.24.0",
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
 ]
+test = ["pytest>=8.0.0", "httpx>=0.27.0"]
 
 [project.scripts]
 seed = "services.healthcore_api.database.seed:seed_database"

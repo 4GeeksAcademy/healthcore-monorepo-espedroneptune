@@ -7,5 +7,13 @@ const workspaceRoot = fileURLToPath(new URL("../../", import.meta.url));
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { fs: { allow: [workspaceRoot] } },
+  server: {
+    fs: { allow: [workspaceRoot] },
+    proxy: {
+      "/api": {
+        target: "http://localhost:8000",
+        changeOrigin: true,
+      },
+    },
+  },
 });

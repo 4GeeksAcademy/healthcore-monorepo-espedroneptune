@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 services/healthcore_api/db.json
 services/healthcore_api/tests/test_db.json
+# Private HealthCore incident data and local aggregate exports
+incidents-healthcore.csv
+results.csv

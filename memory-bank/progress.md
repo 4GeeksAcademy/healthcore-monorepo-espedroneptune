@@ -153,3 +153,13 @@ This is the historical log of verified project progress. Add new dated entries a
 **Verified:** `python -m compileall -q services/healthcore_api`, `git diff --check`, and the editor diagnostics passed. The API test suite was not run because `pytest` is unavailable in this environment.
 
 **Next:** Install the declared development dependencies and run `python -m pytest -q services/healthcore_api/tests`; manually verify supplier API behavior and the integrated Talent Pipeline in a browser. Review the proposal's pending-approval status before adding its future domains.
+
+## 2026-12-10 — Private Incident CSV Analyzer
+
+**Scope:** Added a shared Python CSV analyzer and CLI, a FastAPI upload/export API, and an Incident Analysis view in the existing React backoffice. Analysis returns aggregate counts and satisfaction metrics only; browser-session exports are generated from those aggregate metrics. The source file is never persisted by the analyzer. Added synthetic-only tests and documentation.
+
+**Privacy decisions:** The supplied incident CSV was not opened or used for testing. The analyzer does not retain row values, and CLI output does not echo the input path/name. The API limits uploads to 10 MB, uses a short-lived HttpOnly SameSite=Lax session cookie, and holds aggregates in process memory. `.gitignore` excludes `incidents-healthcore.csv` and `results.csv`.
+
+**Branch state:** These changes arrived on upstream `main` while the supplier API and Talent Pipeline consolidation were being prepared locally; both sets are preserved in the merged history.
+
+**Not yet verified:** Python test/runtime checks and frontend production build for Incident Analysis have not been run in this environment. The in-memory session store is process-local and has no explicit entry cleanup, so deployment should include bounded expiry/cleanup or use a suitable short-lived cache.
