@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import Dashboard from "./Dashboard.jsx";
 import Suppliers from "./Suppliers.jsx";
 import TalentPipeline from "./TalentPipeline.jsx";
-import "../../talent-pipeline-tracker/src/styles.css";
+import "./talent-pipeline/styles.css";
 import "./styles.css";
 
 function App() {

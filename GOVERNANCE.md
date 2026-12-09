@@ -8,9 +8,9 @@ healthcore-monorepo-espedroneptune/
 │   ├── rules/          # Agent rules and instructions
 │   └── skills/         # Reusable skills and workflows
 ├── services/           # Backend services
-│   └── supplier_api/   # Supplier Management System
+│   └── healthcore_api/ # Modular FastAPI application
 ├── uis/                # User Interface Applications
-│   └── talent-pipeline-tracker/  # Talent Pipeline Tracker
+│   └── backoffice/              # Operations dashboard, including Talent Pipeline
 ├── docs/               # Architecture & design docs
 ├── memory-bank/        # Project memory, decisions, lessons
 └── tests/              # Shared test utilities

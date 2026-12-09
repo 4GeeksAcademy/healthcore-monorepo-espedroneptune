@@ -145,3 +145,11 @@ This is the historical log of verified project progress. Add new dated entries a
 **Verified:** Backoffice production build passed; editor diagnostics and `git diff --check` reported no issues. The Vite dev server returned HTTP 200 for `/`, `/talent-pipeline`, and `/talent-pipeline/candidates/new`.
 
 **Not verified:** Candidate API interactions and visual/responsive browser behavior inside the backoffice remain to be manually checked.
+
+## 2026-12-09 — Backoffice consolidation and modular supplier API
+
+**Scope:** Consolidated the Talent Pipeline React UI under `uis/backoffice/` and removed its former standalone app directory. Migrated the supplier API from `services/supplier_api/` into the modular FastAPI package at `services/healthcore_api/`, with versioned supplier routes, Pydantic settings, dependency injection, shared error responses, TinyDB lifecycle cleanup, common schemas, and API tests. Updated service/backoffice guidance and the supplier UI API base URL. This implements the supplier domain only; other domains described in `docs/ARCHITECTURE_PROPOSAL.md` remain planned and are not represented as completed features.
+
+**Verified:** `python -m compileall -q services/healthcore_api`, `git diff --check`, and the editor diagnostics passed. The API test suite was not run because `pytest` is unavailable in this environment.
+
+**Next:** Install the declared development dependencies and run `python -m pytest -q services/healthcore_api/tests`; manually verify supplier API behavior and the integrated Talent Pipeline in a browser. Review the proposal's pending-approval status before adding its future domains.

@@ -14,16 +14,14 @@ Key concepts:
 - Query builders: TinyDB's where() syntax for filtering
 """
 
-import json
 from pathlib import Path
 from datetime import datetime
-from typing import Optional, Any, Dict
+from typing import Any
 from tinydb import TinyDB, Query
-from .models import SupplierResponse, SupplierCreate, SupplierStatus, SupplierCountry
 
 
 # Database file location (in the same directory as this module)
-DB_PATH = Path(__file__).parent / "db.json"
+DB_PATH = Path(__file__).parents[1] / "db.json"
 
 
 class SupplierDatabase:
@@ -38,7 +36,7 @@ class SupplierDatabase:
         """Initialize database connection."""
         self.db = TinyDB(str(db_path))
     
-    def insert_supplier(self, supplier_data: Dict[str, Any]) -> int:
+    def insert_supplier(self, supplier_data: dict[str, Any]) -> int:
         """
         Insert a new supplier and return its TinyDB document ID.
         
@@ -52,7 +50,7 @@ class SupplierDatabase:
         doc_id = self.db.insert(supplier_data)
         return doc_id
     
-    def get_supplier_by_id(self, doc_id: int) -> Optional[Dict[str, Any]]:
+    def get_supplier_by_id(self, doc_id: int) -> dict[str, Any] | None:
         """
         Retrieve a supplier by its TinyDB document ID.
         
@@ -72,9 +70,9 @@ class SupplierDatabase:
     
     def get_all_suppliers(
         self, 
-        country: Optional[str] = None, 
-        category: Optional[str] = None
-    ) -> list[Dict[str, Any]]:
+        country: str | None = None,
+        category: str | None = None,
+    ) -> list[dict[str, Any]]:
         """
         Retrieve all suppliers with optional filtering.
         
@@ -200,8 +198,8 @@ class SupplierDatabase:
         self.db.close()
 
 
-# Global database instance (created once at app startup)
-db: Optional[SupplierDatabase] = None
+# Global lazy database instance for the current TinyDB implementation.
+db: SupplierDatabase | None = None
 
 
 def get_database() -> SupplierDatabase:
@@ -213,3 +211,11 @@ def get_database() -> SupplierDatabase:
     if db is None:
         db = SupplierDatabase()
     return db
+
+
+def close_database() -> None:
+    """Close and clear the database instance during application shutdown."""
+    global db
+    if db is not None:
+        db.close()
+        db = None

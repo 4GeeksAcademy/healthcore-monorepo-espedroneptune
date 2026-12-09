@@ -12,13 +12,7 @@ Key concepts:
 """
 
 from datetime import datetime
-from pathlib import Path
-import sys
-
-# Import from the app package
-sys.path.insert(0, str(Path(__file__).parent))
-
-from database import get_database
+from .suppliers import get_database
 
 
 # Exact supplier records from BRIEFING_supplier.md

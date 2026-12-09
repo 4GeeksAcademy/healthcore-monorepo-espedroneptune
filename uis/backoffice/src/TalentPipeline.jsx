@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { CandidatesPageContent } from "../../talent-pipeline-tracker/src/components/CandidatesPageContent.jsx";
-import { CandidateDetailPage } from "../../talent-pipeline-tracker/src/components/CandidateDetailPage.jsx";
+import { CandidatesPageContent } from "./talent-pipeline/components/CandidatesPageContent.jsx";
+import { CandidateDetailPage } from "./talent-pipeline/components/CandidateDetailPage.jsx";
 
 export default function TalentPipeline({ onBackoffice }) {
   const [path, setPath] = useState(`${window.location.pathname}${window.location.search}`);

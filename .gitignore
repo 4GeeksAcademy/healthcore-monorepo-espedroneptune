@@ -2,4 +2,5 @@
 node_modules/
 __pycache__/
 *.pyc
-services/supplier_api/db.json
+services/healthcore_api/db.json
+services/healthcore_api/tests/test_db.json
