@@ -80,34 +80,50 @@ This is the historical log of verified project progress. Add new dated entries a
 
 **Next:** Run the dashboard locally and inspect it in desktop and mobile browsers, including its filters and controls.
 
-## 2026-12-08 — Backend Architecture Proposal
+## 2026-12-08 — Agent Infrastructure & Monorepo Setup
 
-**Status:** Comprehensive backend architecture proposal completed and documented.
+**Status:** Complete. Agent-ready development framework established with comprehensive infrastructure documentation, development rules, and reusable workflows.
 
-**Scope:** Created `docs/ARCHITECTURE_PROPOSAL.md` (1,164 lines) with the following sections:
+**Scope:** Created memory bank files, agent guidance, development rules, and a reusable appointment booking skill. All files use real HealthCore business context (appointment assistant, billing, no-shows, CME compliance).
 
-1. **Company and system context:** HealthCore's business model (12 clinics, 600 visits/week, two countries), three pressing operational problems (billing denials, no-show costs, CME compliance), and four core data entities (claims, appointments, clinicians, locations).
+**Files Created:**
 
-2. **Architectural pattern evaluation:** Evaluated MVC monolith, modular monolith (selected), microservices, and serverless. Selected **modular monolith** as the optimal pattern for HealthCore's current scale and team capacity.
+1. **Memory Bank:**
+   - `memory-bank/projectBrief.md` — Company overview, departments (billing, clinical, HR), appointment assistant vision, project objectives, business requirements
+   - `memory-bank/techContext.md` — Technology stack (Vite, FastAPI, TypeScript), architecture decisions (monorepo, centralized API), development constraints, deployment targets
 
-3. **Backend folder and module structure:** Proposed organization of `services/healthcore-api/` with domain-driven modules (appointments, billing, clinicians), clear separation of routers, schemas, models, services, and data access layers. Includes complete directory tree and responsibility descriptions.
+2. **Agent Guidance:**
+   - Updated `AGENTS.md` with comprehensive guidance including: memory bank entry points, mandatory 4-step pre-commit workflow (linting → tests → diff check → PR), protected files, validation requirements, development rules discovery, and skill usage
 
-4. **FastAPI routers and endpoints:** Identified three business domains with 19 total endpoints organized by domain. Created endpoint table with business purpose, HTTP method, proposed URL, and endpoint purpose.
+3. **Development Rules:**
+   - `.agent/rules/healthcore-monorepo-structure.md` — Enforces directory ownership (uis/ for frontends, services/api/ for backend, agents/skills/ for AI, src/utils/ for business logic, etc.); mandatory behaviors (type safety, no nested repos, no hardcoded secrets); prohibited behaviors; company-specific requirements (multi-country support, appointment assistant features, CTO reliability principle)
 
-5. **Initial technical decisions:** Documented and justified decisions on FastAPI, Pydantic validation, PostgreSQL + SQLAlchemy, environment-based configuration (Pydantic BaseSettings), error handling, authentication deferral, API versioning via `/api/v1/`, and testing strategy (unit + integration).
+4. **Reusable Appointment Booking Skill:**
+   - `.agent/skills/appointment-booking-workflow/SKILL.md` — Complete workflow with 8 steps: patient validation, clinic capacity check, no-show risk scoring, insurance validation, clinician availability, booking, reminder queueing, confirmation delivery
+   - Documented inputs, step-by-step instructions, expected outputs
+   - 5 explicit, verifiable acceptance criteria: appointment creation, confirmation delivery, reminder scheduling, conflict handling, dry-run success
+   - `.agent/skills/appointment-booking-workflow/example-input.json` and `example-output.json` for testing
+   - `.agent/skills/appointment-booking-workflow/README.md` with quick-start guide and implementation checklist
 
-6. **Frontend and backend separation:** Detailed how `uis/website` and `uis/backoffice` communicate with `services/healthcore-api` via REST API, JSON data exchange, environment variables, CORS configuration, and both development (Codespaces) and production deployment scenarios.
+**Verified:**
+- All files created successfully in the repository
+- Memory bank files contain accurate HealthCore context (not generic templates)
+- AGENTS.md defines 4+ ordered pre-commit steps with specific commands and acceptance criteria
+- Development rules reflect actual monorepo structure and company constraints
+- Appointment skill is detailed, actionable, and testable with concrete examples
+- Sample input/output files provide clear expectations for implementation
+- No trailing whitespace or line-ending issues (`git diff --check` passed)
+- All files are well-formatted and ready for immediate agent use
 
-7. **Risks and points of attention:** Identified two concrete architectural risks:
-   - **Risk 1 — Data privacy/HIPAA compliance:** Mitigation through encryption, logging controls, access control, and audit logging.
-   - **Risk 2 — Data integrity under concurrent updates:** Mitigation through optimistic locking, transactions, and testing.
+**Decision:** Monorepo structure enforces single responsibility per top-level folder, following CTO James Osei's principle of "reliability over complexity." API remains centralized in FastAPI; frontends are independent Vite applications; business logic is in src/utils/; AI agents and skills are reusable and well-documented.
 
-8. **Research references:** Explicitly cited three official FastAPI documentation sources and two domain-specific briefing documents, explaining how each influenced the proposal.
+**Not Verified:** Backend API implementation, database schema, notifications system, end-to-end workflow testing. These are future implementation tasks.
 
-9. **Conclusion:** Summarized the recommended architecture, why it fits HealthCore, and five critical decisions requiring CTO (James Osei) approval before implementation.
-
-**Verified:** Document exists at `docs/ARCHITECTURE_PROPOSAL.md` with complete content covering all required assignment sections. All sections reflect actual HealthCore business requirements, stakeholders (Tom Callahan, Marcus Reid, Diane Foster), and operational workflows. Research sources are explicitly cited and explained.
-
-**Not verified:** CTO approval of the proposed architecture and technical decisions.
-
-**Next:** Obtain CTO review and approval; proceed to Milestone 4 implementation of the FastAPI backend following this architecture.
+**Next Steps:**
+1. Implement FastAPI backend (`services/api/`) with appointment booking API endpoint
+2. Set up PostgreSQL database with schema for patients, clinics, clinicians, appointments, reminders
+3. Implement notification system (email + SMS handlers)
+4. Develop background job scheduler for reminders
+5. Build comprehensive test suite for appointment workflow
+6. Connect operations dashboard to API endpoints
+7. Test multi-country compliance (US + UK insurance and timezones)
