@@ -145,3 +145,13 @@ This is the historical log of verified project progress. Add new dated entries a
 **Verified:** Backoffice production build passed; editor diagnostics and `git diff --check` reported no issues. The Vite dev server returned HTTP 200 for `/`, `/talent-pipeline`, and `/talent-pipeline/candidates/new`.
 
 **Not verified:** Candidate API interactions and visual/responsive browser behavior inside the backoffice remain to be manually checked.
+
+## 2026-12-10 — Private Incident CSV Analyzer
+
+**Scope:** Added a shared Python CSV analyzer and CLI, a FastAPI upload/export API, and an Incident Analysis view in the existing React backoffice. Analysis returns aggregate counts and satisfaction metrics only; browser-session exports are generated from those aggregate metrics. The source file is never persisted by the analyzer. Added synthetic-only tests and documentation.
+
+**Privacy decisions:** The supplied incident CSV was not opened or used for testing. The analyzer does not retain row values, and CLI output does not echo the input path/name. The API limits uploads to 10 MB, uses a short-lived HttpOnly SameSite=Lax session cookie, and holds aggregates in process memory. `.gitignore` excludes `incidents-healthcore.csv` and `results.csv`.
+
+**Branch state:** Work was performed on the existing `fileanalyzer` branch as requested; no branch creation, sync, commit, or push was done.
+
+**Not yet verified:** Python test/runtime checks and frontend production build remain outstanding in the current environment; confirm dependency availability before reporting outcomes. The in-memory session store is process-local and has no explicit entry cleanup, so deployment should include bounded expiry/cleanup or use a suitable short-lived cache.
