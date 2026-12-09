@@ -1,0 +1,6 @@
+# HEALTHCORE MONOREPO CODEOWNERS
+* @Espedro
+/services/ @Espedro
+/uis/ @Espedro
+/.agent/ @Espedro
+/docs/ @Espedro
