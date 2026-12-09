@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,11 @@ class Settings(BaseSettings):
         "http://localhost:5174",
         "http://127.0.0.1:5174",
     ]
+    secret_key: str | None = Field(default=None, validation_alias="SECRET_KEY")
+    access_token_expire_minutes: int = Field(
+        default=30, gt=0, validation_alias="ACCESS_TOKEN_EXPIRE_MINUTES"
+    )
+    jwt_algorithm: str = "HS256"
 
     model_config = SettingsConfigDict(
         env_prefix="HEALTHCORE_",

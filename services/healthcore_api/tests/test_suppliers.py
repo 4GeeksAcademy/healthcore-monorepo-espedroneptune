@@ -6,18 +6,32 @@ from fastapi.testclient import TestClient
 from services.healthcore_api.database.suppliers import SupplierDatabase
 from services.healthcore_api.main import app
 from services.healthcore_api.dependencies import get_supplier_database
+from services.healthcore_api.auth_dependencies import get_auth_database
+from services.healthcore_api.database.auth import AuthDatabase
+from services.healthcore_api.config import get_settings
 
 
 @pytest.fixture
-def client(tmp_path):
+def client(tmp_path, monkeypatch):
       database = SupplierDatabase(db_path=tmp_path / "suppliers.json")
+      auth_database = AuthDatabase(tmp_path / "auth.json")
       app.dependency_overrides[get_supplier_database] = lambda: database
+      app.dependency_overrides[get_auth_database] = lambda: auth_database
+      monkeypatch.setenv("SECRET_KEY", "supplier-test-secret-key-long-enough")
+      get_settings.cache_clear()
       try:
             with TestClient(app) as test_client:
+                  created = test_client.post("/users", json={"email": "supplier@example.com", "password": "a-secure-password"})
+                  assert created.status_code == 201, created.text
+                  login = test_client.post("/auth/login", json={"email": "supplier@example.com", "password": "a-secure-password"})
+                  assert login.status_code == 200, login.text
+                  test_client.headers["Authorization"] = f"Bearer {login.json()['access_token']}"
                   yield test_client
       finally:
             app.dependency_overrides.clear()
             database.close()
+            auth_database.close()
+            get_settings.cache_clear()
 
 
 def valid_supplier(**overrides):

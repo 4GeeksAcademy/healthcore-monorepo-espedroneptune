@@ -9,7 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from services.api.incident_analysis import IncidentCsvError, analyze_text, write_export
-from services.api.main import SESSION_COOKIE, SESSION_RESULTS, app
+from services.api.main import USER_RESULTS, app
+from services.healthcore_api.auth_dependencies import get_auth_database
+from services.healthcore_api.config import get_settings
+from services.healthcore_api.database.auth import AuthDatabase
+from services.healthcore_api.main import app as auth_app
 
 HEADER = "incident_id,date,clinic_id,country,category,description,status,patient_id,satisfaction_score\n"
 
@@ -90,28 +94,58 @@ def test_export_contains_aggregates_not_patient_values():
     assert set(rows[0]) == {"metric", "value", "percentage"}
 
 
-def test_api_session_isolation_export_and_no_phi():
-    SESSION_RESULTS.clear()
-    client_a, client_b = TestClient(app), TestClient(app)
-    response_a = client_a.post("/api/incidents/analyze", files={"file": ("synthetic.csv", (HEADER + row(1, status="CLOSED", score="4", patient="PAT-ABC123")).encode(), "text/csv")})
+@pytest.fixture
+def incident_clients(tmp_path, monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "incident-test-secret-key-long-enough")
+    get_settings.cache_clear()
+    database = AuthDatabase(tmp_path / "incident-auth.json")
+    app.dependency_overrides[get_auth_database] = lambda: database
+    auth_app.dependency_overrides[get_auth_database] = lambda: database
+    USER_RESULTS.clear()
+    client = TestClient(app)
+    auth_client = TestClient(auth_app)
+    registered = auth_client.post("/users", json={"email": "incident@example.com", "password": "a-secure-password"})
+    assert registered.status_code == 201, registered.text
+    auth_client.post("/users", json={"email": "other@example.com", "password": "a-secure-password"})
+    login = auth_client.post("/auth/login", json={"email": "incident@example.com", "password": "a-secure-password"})
+    assert login.status_code == 200, login.text
+    token = login.json()["access_token"]
+    other_login = auth_client.post("/auth/login", json={"email": "other@example.com", "password": "a-secure-password"})
+    assert other_login.status_code == 200, other_login.text
+    headers = {"Authorization": f"Bearer {token}"}
+    other_headers = {"Authorization": f"Bearer {other_login.json()['access_token']}"}
+    try:
+        yield client, headers, other_headers
+    finally:
+        app.dependency_overrides.clear()
+        auth_app.dependency_overrides.clear()
+        database.close()
+        USER_RESULTS.clear()
+        get_settings.cache_clear()
+
+
+def test_incident_routes_require_jwt_and_scope_results(incident_clients):
+    client, headers, other_headers = incident_clients
+    files = {"file": ("synthetic.csv", (HEADER + row(1, status="CLOSED", score="4", patient="PAT-ABC123")).encode(), "text/csv")}
+    assert client.post("/api/incidents/analyze", files=files).status_code == 401
+    response_a = client.post("/api/incidents/analyze", files=files, headers=headers)
     assert response_a.status_code == 200
-    assert response_a.cookies.get(SESSION_COOKIE)
     assert "PAT-ABC123" not in response_a.text
-    export_a = client_a.get("/api/incidents/results/export")
+    export_a = client.get("/api/incidents/results/export", headers=headers)
     assert export_a.status_code == 200
     assert "PAT-ABC123" not in export_a.text
-    assert client_b.get("/api/incidents/results/export").status_code == 404
-    bad = client_a.post("/api/incidents/analyze", files={"file": ("raw.csv", (HEADER + row(2, patient="PAT-秘密!!")).encode(), "text/csv")})
+    assert client.get("/api/incidents/results/export", headers=other_headers).status_code == 404
+    bad = client.post("/api/incidents/analyze", files={"file": ("raw.csv", (HEADER + row(2, patient="PAT-秘密!!")).encode(), "text/csv")}, headers=headers)
     assert bad.status_code == 200
     assert "PAT-秘密!!" not in bad.text
-    assert client_a.get("/api/incidents/results/export").status_code == 200
+    assert client.get("/api/incidents/results/export", headers=headers).status_code == 200
 
 
-def test_api_rejects_invalid_uploads_without_echoing_filename():
-    client = TestClient(app)
-    assert client.post("/api/incidents/analyze", files={"file": ("file.txt", b"x", "text/plain")}).status_code == 400
-    assert client.post("/api/incidents/analyze", files={"file": ("empty.csv", b"", "text/csv")}).status_code == 400
-    response = client.post("/api/incidents/analyze", files={"file": ("synthetic.csv", b"not,a,schema\n", "text/csv")})
+def test_api_rejects_invalid_uploads_without_echoing_filename(incident_clients):
+    client, headers, _ = incident_clients
+    assert client.post("/api/incidents/analyze", files={"file": ("file.txt", b"x", "text/plain")}, headers=headers).status_code == 400
+    assert client.post("/api/incidents/analyze", files={"file": ("empty.csv", b"", "text/csv")}, headers=headers).status_code == 400
+    response = client.post("/api/incidents/analyze", files={"file": ("synthetic.csv", b"not,a,schema\n", "text/csv")}, headers=headers)
     assert response.status_code == 400
     assert "not,a,schema" not in response.text
 
@@ -119,6 +153,6 @@ def test_api_rejects_invalid_uploads_without_echoing_filename():
 def test_expired_sessions_are_pruned():
     from services.api.main import SESSION_TTL_SECONDS, prune_expired_sessions
 
-    SESSION_RESULTS["expired-test"] = (100.0, {"total_records": 0})
+    USER_RESULTS[12345] = (100.0, {"total_records": 0})
     prune_expired_sessions(now=100.0 + SESSION_TTL_SECONDS + 1)
-    assert "expired-test" not in SESSION_RESULTS
+    assert 12345 not in USER_RESULTS

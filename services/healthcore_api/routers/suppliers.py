@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from ..database.suppliers import SupplierDatabase, close_database
 from ..dependencies import get_supplier_database
+from ..auth_dependencies import get_current_user
 from ..schemas.suppliers import (
     SupplierCreate,
     SupplierRateUpdate,
@@ -14,7 +15,7 @@ from ..schemas.suppliers import (
     SupplierStatusUpdate,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 def close_database_connection() -> None:
