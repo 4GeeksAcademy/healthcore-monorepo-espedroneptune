@@ -74,7 +74,7 @@ function BarList({ entries, isAlert }) {
   })}</div>;
 }
 
-export default function Dashboard({ onSuppliers }) {
+export default function Dashboard({ onSuppliers, onTalentPipeline }) {
   const [view, setView] = useState("overview");
   const [asOfDate, setAsOfDate] = useState("2025-03-15");
   const [weekEnding, setWeekEnding] = useState("2025-03-16");
@@ -126,7 +126,7 @@ export default function Dashboard({ onSuppliers }) {
       <a className="brand" href="#overview" onClick={() => setTab("overview")} aria-label="HealthCore operations home"><span className="brand-mark" aria-hidden="true">HC</span><span className="brand-copy"><strong>HealthCore</strong><small>OPERATIONS</small></span></a>
       <div className="sidebar-label">WORKSPACE</div>
       <nav className="view-nav" role="tablist" aria-label="Operations views">{[["overview", "01", "Overview"], ["claims", "02", "Claims"], ["attendance", "03", "No-shows"], ["cme", "04", "CME"]].map(([id, index, label]) => <button key={id} id={`tab-${id}`} className={`view-tab ${view === id ? "is-active" : ""}`} type="button" role="tab" aria-selected={view === id} aria-controls={`view-${id}`} onClick={() => setTab(id)}><span className="nav-index">{index}</span>{label}</button>)}</nav>
-      <div className="sidebar-label">ADMINISTRATION</div><nav className="view-nav" aria-label="Administration views"><button id="tab-suppliers" className="view-tab" type="button" onClick={onSuppliers}><span className="nav-index">05</span>Suppliers</button></nav>
+      <div className="sidebar-label">ADMINISTRATION</div><nav className="view-nav" aria-label="Administration views"><button id="tab-suppliers" className="view-tab" type="button" onClick={onSuppliers}><span className="nav-index">05</span>Suppliers</button><button id="tab-talent" className="view-tab" type="button" onClick={onTalentPipeline}><span className="nav-index">06</span>Talent Pipeline</button></nav>
       <div className="sidebar-foot"><span className="status-dot" aria-hidden="true" /><span>Sample workspace</span><span className="env-tag">LOCAL</span></div>
     </aside>
     <main id="main-content" className="main-content">

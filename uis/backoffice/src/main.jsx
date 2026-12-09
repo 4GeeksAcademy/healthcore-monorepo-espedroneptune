@@ -1,14 +1,31 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Dashboard from "./Dashboard.jsx";
 import Suppliers from "./Suppliers.jsx";
+import TalentPipeline from "./TalentPipeline.jsx";
+import "../../talent-pipeline-tracker/src/styles.css";
 import "./styles.css";
 
 function App() {
-  const [section, setSection] = useState("dashboard");
+  const [section, setSection] = useState(() => window.location.pathname.startsWith("/talent-pipeline") ? "talent" : "dashboard");
+  useEffect(() => {
+    const handlePopState = () => setSection(window.location.pathname.startsWith("/talent-pipeline") ? "talent" : "dashboard");
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+  const showDashboard = () => {
+    window.history.pushState({}, "", "/");
+    setSection("dashboard");
+  };
+  const showTalentPipeline = () => {
+    window.history.pushState({ backofficeTalentPipeline: true }, "", "/talent-pipeline");
+    setSection("talent");
+  };
   return section === "suppliers"
-    ? <Suppliers onBack={() => setSection("dashboard")} />
-    : <Dashboard onSuppliers={() => setSection("suppliers")} />;
+    ? <Suppliers onBack={showDashboard} />
+    : section === "talent"
+      ? <TalentPipeline onBackoffice={showDashboard} />
+      : <Dashboard onSuppliers={() => setSection("suppliers")} onTalentPipeline={showTalentPipeline} />;
 }
 
 createRoot(document.getElementById("root")).render(<StrictMode><App /></StrictMode>);

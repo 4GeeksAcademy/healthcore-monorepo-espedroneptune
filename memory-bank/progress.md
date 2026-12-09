@@ -137,3 +137,11 @@ This is the historical log of verified project progress. Add new dated entries a
 **Not verified:** End-to-end browser interaction, responsive visual inspection, and keyboard/focus checks for the migrated apps remain outstanding. A successful tracker preview/browser QA was not confirmed.
 
 **Next:** Complete the browser checklist for each app, then address any interaction or responsive issues found.
+
+## 2026-12-09 — Talent Pipeline added to backoffice
+
+**Scope:** Added Talent Pipeline to the backoffice Administration navigation and embedded the existing tracker candidate list, filters, profile, registration/editing, status/stage controls, and notes under `/talent-pipeline`. Candidate navigation, query-backed filters, browser history, and direct deep links are retained. The tracker continues to use its configured candidate REST API.
+
+**Verified:** Backoffice production build passed; editor diagnostics and `git diff --check` reported no issues. The Vite dev server returned HTTP 200 for `/`, `/talent-pipeline`, and `/talent-pipeline/candidates/new`.
+
+**Not verified:** Candidate API interactions and visual/responsive browser behavior inside the backoffice remain to be manually checked.
