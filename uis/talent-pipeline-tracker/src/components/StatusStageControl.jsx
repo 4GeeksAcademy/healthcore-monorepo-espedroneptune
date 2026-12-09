@@ -1,0 +1,7 @@
+import {useEffect,useState} from 'react';
+import {apiService} from '../services/api.js';
+import {STATUS_LABELS,STAGE_LABELS} from '../services/utils.js';
+import {ErrorState,SuccessMessage} from './StateMessages.jsx';
+export function StatusControl({candidate,onUpdate}){return <Control type="status" candidate={candidate} onUpdate={onUpdate}/>}
+export function StageControl({candidate,onUpdate}){return <Control type="stage" candidate={candidate} onUpdate={onUpdate}/>}
+function Control({type,candidate,onUpdate}){const opts=type==='status'?STATUS_LABELS:STAGE_LABELS,[value,setValue]=useState(candidate[type]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[ok,setOk]=useState(false);useEffect(()=>setValue(candidate[type]),[candidate,type]);const change=async e=>{const next=e.target.value;setBusy(true);setError('');try{const updated=await apiService.patchCandidate(candidate.id,{[type]:next});setValue(next);onUpdate(updated);setOk(true);setTimeout(()=>setOk(false),2500)}catch(e){setValue(candidate[type]);setError(e.message||`Failed to update ${type}`)}finally{setBusy(false)}};return <section className="control-card"><label>{type==='status'?'Candidate status':'Recruitment stage'}<select value={value} onChange={change} disabled={busy}>{Object.entries(opts).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>{ok&&<SuccessMessage message={`${type==='status'?'Status':'Stage'} updated.`}/>}{error&&<ErrorState message={error}/>}</section>}

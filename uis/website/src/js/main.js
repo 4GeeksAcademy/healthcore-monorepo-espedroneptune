@@ -1,6 +1,4 @@
-import "../css/input.css";
-
-const translations = {
+export const translations = {
   en: {
     skip_to_content: "Skip to content", menu_open: "Open menu", menu_close: "Close menu", brand_name: "HealthCore", brand_home: "HealthCore home", nav_label: "Primary navigation", language_group: "Choose language", social_label: "Social media", application_form_label: "Patient enquiry form", additional_info_label: "Additional information", hero_image_alt: "Clinician speaking with a patient during a consultation",
     landing_description: "Accessible outpatient healthcare across HealthCore clinics in the US and UK. Same-day appointments, extended hours, and bilingual care.", application_description: "Send a patient enquiry to HealthCore. Our front desk team will follow up to confirm your appointment details.",
@@ -81,7 +79,7 @@ export function onLocaleChange(listener) {
   return () => localeListeners.delete(listener);
 }
 
-function applyLocale(locale) {
+export function applyLocale(locale) {
   currentLocale = locale === "es" ? "es" : "en";
   document.documentElement.lang = currentLocale;
   document.querySelectorAll("[data-i18n]").forEach((node) => {
@@ -112,15 +110,17 @@ function applyLocale(locale) {
   window.dispatchEvent(new CustomEvent("healthcore:localechange", { detail: { locale: currentLocale } }));
 }
 
-document.querySelectorAll("[data-locale-target]").forEach((button) => {
-  button.addEventListener("click", () => applyLocale(button.dataset.localeTarget));
-});
+export const setLocale = applyLocale;
 
-applyLocale(currentLocale);
+export function initializeMain() {
+  document.querySelectorAll("[data-locale-target]").forEach((button) => {
+    button.addEventListener("click", () => applyLocale(button.dataset.localeTarget));
+  });
+  applyLocale(currentLocale);
 
-const menuToggle = document.querySelector(".menu-toggle");
-const primaryNavigation = document.querySelector("#primary-navigation");
-if (menuToggle && primaryNavigation) {
+  const menuToggle = document.querySelector(".menu-toggle");
+  const primaryNavigation = document.querySelector("#primary-navigation");
+  if (menuToggle && primaryNavigation) {
   function setMenuOpen(open) {
     menuToggle.setAttribute("aria-expanded", String(open));
     menuToggle.setAttribute("aria-label", t(open ? "menu_close" : "menu_open"));
@@ -145,14 +145,12 @@ if (menuToggle && primaryNavigation) {
   window.matchMedia("(min-width: 960px)").addEventListener("change", (event) => {
     if (event.matches) setMenuOpen(false);
   });
-}
+  }
 
-const sectionLinks = [...document.querySelectorAll('.site-nav a[href^="#"]')];
-if (sectionLinks.length && "IntersectionObserver" in window) {
-  const sections = sectionLinks
-    .map((link) => document.querySelector(link.getAttribute("href")))
-    .filter(Boolean);
-  const observer = new IntersectionObserver((entries) => {
+  const sectionLinks = [...document.querySelectorAll('.site-nav a[href^="#"]')];
+  if (sectionLinks.length && "IntersectionObserver" in window) {
+    const sections = sectionLinks.map((link) => document.querySelector(link.getAttribute("href"))).filter(Boolean);
+    const observer = new IntersectionObserver((entries) => {
     const visible = entries
       .filter((entry) => entry.isIntersecting)
       .sort((first, second) => first.boundingClientRect.top - second.boundingClientRect.top)[0];
@@ -161,6 +159,7 @@ if (sectionLinks.length && "IntersectionObserver" in window) {
       if (link.hash === `#${visible.target.id}`) link.setAttribute("aria-current", "location");
       else link.removeAttribute("aria-current");
     });
-  }, { rootMargin: "-120px 0px -65% 0px", threshold: 0 });
-  sections.forEach((section) => observer.observe(section));
+    }, { rootMargin: "-120px 0px -65% 0px", threshold: 0 });
+    sections.forEach((section) => observer.observe(section));
+  }
 }

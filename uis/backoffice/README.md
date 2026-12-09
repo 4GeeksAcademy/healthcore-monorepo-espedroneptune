@@ -1,20 +1,26 @@
-# HealthCore Operations Dashboard
+# HealthCore Operations Backoffice
 
-Internal dashboard for exploring the Milestone 2 denial, no-show, and CME utilities. It imports the functions from the repository's root `src/` directory and uses the sample records from `CONTEXT_milestone2.md`.
+Internal operations dashboard built with React (JavaScript), Vite, and Tailwind CSS v4. It presents sample billing denial, no-show, and CME reporting and provides a supplier directory backed by the local supplier API.
 
-## Run locally
+## Requirements
+
+- Node.js and npm
+- For supplier management, the supplier API should be running at `http://localhost:8000` (or set `VITE_SUPPLIER_API_URL` to its base URL).
+
+## Install and run
 
 ```sh
-npm install
+npm install --no-package-lock
 npm run dev
 ```
 
-Vite binds to `0.0.0.0:5173`. If that port is in use, start Vite with `npm run dev -- --port 5174`.
+Vite binds to `0.0.0.0:5173`. To use another port, run `npm run dev -- --port 5174`.
 
-## Build
+## Build and preview
 
 ```sh
 npm run build
+npm run preview
 ```
 
-The dashboard uses synthetic sample records only; it does not connect to a backend or store patient information.
+The operations dashboard uses synthetic sample records only. Supplier create, list, filtering, rate edits, activation/suspension, and deletion use the supplier API. The application does not persist dashboard sample records or send patient data.

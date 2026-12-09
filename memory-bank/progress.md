@@ -127,3 +127,13 @@ This is the historical log of verified project progress. Add new dated entries a
 5. Build comprehensive test suite for appointment workflow
 6. Connect operations dashboard to API endpoints
 7. Test multi-country compliance (US + UK insurance and timezones)
+
+## 2026-12-09 — React and Tailwind UI migrations
+
+**Scope:** Migrated the public website, operations backoffice, and talent pipeline tracker from their previous Next.js/TypeScript or standalone implementations to Vite-powered React JavaScript apps with Tailwind CSS 4, retaining bespoke styles and documented workflows. The website keeps its bilingual landing and enquiry pages; the backoffice retains its dashboard and supplier workflows; the tracker retains candidate search, filters, profiles, forms, status/stage updates, and notes. Non-UI services and shared business utilities remain in their existing languages.
+
+**Verified:** Production builds passed for all three apps. Static/editor diagnostics were reported clean, and `git diff --check` passed on the pending changes. The existing tracker README documents setup, API configuration, routes, and a manual verification checklist.
+
+**Not verified:** End-to-end browser interaction, responsive visual inspection, and keyboard/focus checks for the migrated apps remain outstanding. A successful tracker preview/browser QA was not confirmed.
+
+**Next:** Complete the browser checklist for each app, then address any interaction or responsive issues found.

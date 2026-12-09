@@ -4,10 +4,9 @@ Bilingual (English/Spanish) public website and patient enquiry form for HealthCo
 
 ## Technology
 
-- Semantic HTML5
+- React (JavaScript)
 - Tailwind CSS 4
-- Vanilla JavaScript (ES modules)
-- Vite development server
+- Vite development server and multipage build
 
 ## Run locally
 
@@ -18,7 +17,7 @@ npm install
 npm run dev
 ```
 
-Vite binds to `0.0.0.0:5173` for Codespaces forwarding. Open `index.html` for the landing page or `application.html` for the patient enquiry form.
+Vite binds to `0.0.0.0:5173` for Codespaces forwarding. Open `/` (`index.html`) for the landing page or `/application.html` for the patient enquiry form. Both routes are React-mounted and preserve the original page content and styling.
 
 ## GitHub Codespaces preview
 
