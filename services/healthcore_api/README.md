@@ -49,6 +49,9 @@ The backoffice is a separate React/Vite app under `uis/backoffice`. Its supplier
 
 - `POST /users` — public registration; optional profile fields may be flat (`name`, `phone`, `address`) or nested under `profile`.
 - `POST /auth/login` — JSON email/password or Swagger OAuth2 form (`username` is the email).
+- `POST /auth/forgot-password` — accepts `{ "email": "..." }`; always returns the same public response for known and unknown addresses. A configured Resend provider sends a reset link for active accounts.
+- `POST /auth/reset-password` — accepts `{ "token": "...", "new_password": "..." }`; reset tokens are purpose-bound, expire after `PASSWORD_RESET_EXPIRE_MINUTES` (15–60 minutes), are stored server-side by hashed token ID, and are one-time use. Requesting another link, changing a password, or completing a reset invalidates existing links.
+- `POST /auth/change-password` — authenticated; accepts `{ "current_password": "...", "new_password": "..." }`.
 - `GET /auth/me` — current user's email, role, and profile.
 - `GET /users` — protected user list.
 - `GET /users/{user_id}` — protected; owner or admin only.
@@ -59,6 +62,10 @@ The backoffice is a separate React/Vite app under `uis/backoffice`. Its supplier
 ### Swagger UI
 
 Open `/docs`, click **Authorize**, and enter the registered email in the OAuth2 form's `username` field plus its password. Swagger obtains the token from `/auth/login` and includes it for protected requests. Alternatively, call the JSON login endpoint and paste `Bearer <token>` into Authorize. Requests without authorization return 401.
+
+### Password recovery email configuration
+
+Set `PASSWORD_RESET_SECRET_KEY` to a strong random secret that is **different** from `SECRET_KEY`, set `FRONTEND_BASE_URL` to the browser-accessible backoffice origin, and configure `RESEND_API_KEY` and `EMAIL_FROM` with a verified sender in Resend. Generate separate secrets with `openssl rand -hex 32`. The `.env.example` file lists the variables. For local development, use `FRONTEND_BASE_URL=http://localhost:5173`; in Codespaces, use the forwarded UI origin so users opening email links reach the correct app. Recovery email delivery uses Resend's HTTPS API; no token or reset URL is returned from the API. If Resend is unconfigured or fails, the public response remains generic and no usable token is left active. Recovery requests are throttled in memory per source IP and email; use a shared rate-limit store at scale.
 
 ## Existing protected endpoints
 

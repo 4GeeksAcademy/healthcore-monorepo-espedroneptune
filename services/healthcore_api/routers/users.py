@@ -36,6 +36,8 @@ def register_user(
             str(payload.email), payload.password, profile
         )
     except ValueError as exc:
+        if str(exc).startswith("Password "):
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return UserResponse(**user)
 
@@ -75,6 +77,8 @@ def update_user(
     try:
         user = service.update_user(user_id, updates)
     except ValueError as exc:
+        if str(exc).startswith("Password "):
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")

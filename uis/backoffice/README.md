@@ -22,12 +22,14 @@ In Codespaces, start the FastAPI app from the repository root in a second termin
 
 ## Authentication and account access
 
-- **Public routes:** `/login` and `/register`.
-- **Protected routes:** `/` (operations dashboard), `/suppliers`, `/incidents`, `/talent-pipeline` and its candidate subroutes, and `/account/profile`.
+- **Public routes:** `/login`, `/register`, `/forgot-password`, and `/reset-password`.
+- **Protected routes:** `/` (operations dashboard), `/suppliers`, `/incidents`, `/talent-pipeline` and its candidate subroutes, `/account/profile`, and `/account/change-password`.
 - Register with email and a password of at least 8 characters; name, phone, and address are optional. Registration creates a regular user account and profile, then attempts login. Role assignment is never offered by the UI or sent to `POST /users`.
 - Sign in calls `POST /auth/login` with JSON `{ email, password }`. The API supports JSON and Swagger form data. The returned bearer token is stored in browser `localStorage` under `healthcore_access_token`.
 - On loading a protected view, the app calls `GET /auth/me` to validate the saved token. The shared API client adds `Authorization: Bearer <token>` to HealthCore protected API requests. A 401 clears authentication and sends the user to `/login`; a 403 remains a permission error and does not log the user out. Talent Pipeline continues to use its configured external API without sending the HealthCore token.
 - Profile settings at `/account/profile` read account and linked profile data from `GET /auth/me`; profile fields update through `PUT /profiles/me`. Email is read-only.
+- Forgot-password submits an email to `POST /auth/forgot-password`; the UI shows a generic confirmation. Reset links open `/reset-password`, where the token is read into component memory and removed from the address bar before submission. The reset token is never stored in localStorage. Reset tokens expire after 15–60 minutes and can only be used once.
+- Authenticated users can change their password at `/account/change-password`; the API verifies the current password and revokes outstanding reset links.
 - **Log out** clears the token and in-memory user state, then navigates to `/login`. The next protected view requires a new valid login.
 - The public marketing website at `uis/website/` remains a separate app with no authentication checks or token dependency.
 

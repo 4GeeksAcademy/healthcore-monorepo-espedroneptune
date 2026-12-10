@@ -78,7 +78,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const handleUnauthorized = () => {
       clearAuth();
-      if (window.location.pathname !== "/login" && window.location.pathname !== "/register") {
+      if (!["/login", "/register", "/forgot-password", "/reset-password"].includes(window.location.pathname)) {
         window.location.assign("/login");
       }
     };

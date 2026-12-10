@@ -35,10 +35,117 @@ export function LoginPage({ navigate }) {
       <ErrorSummary>{error}</ErrorSummary>
       <label htmlFor="login-email">Email</label><input id="login-email" type="email" autoComplete="email" required value={values.email} onChange={(event) => setValues({ ...values, email: event.target.value })} />
       <label htmlFor="login-password">Password</label><input id="login-password" type="password" autoComplete="current-password" required value={values.password} onChange={(event) => setValues({ ...values, password: event.target.value })} />
+      <p className="auth-inline-link"><a href="/forgot-password" onClick={(event) => { event.preventDefault(); navigate("/forgot-password"); }}>Forgot your password?</a></p>
       <button className="supplier-submit auth-submit" type="submit" disabled={loading}>{loading ? "Signing in…" : "Sign in"}</button>
     </form>
     <p className="auth-switch">New to HealthCore? <a href="/register" onClick={(event) => { event.preventDefault(); navigate("/register"); }}>Create an account</a></p>
   </AuthFrame>;
+}
+
+export function ForgotPasswordPage({ navigate }) {
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await apiJson("/auth/forgot-password", "POST", { email: email.trim() }, { publicRequest: true });
+      setSubmitted(true);
+    } catch {
+      // Keep the public response generic, including provider/network failures.
+      setError("We could not process that request right now. Please try again shortly.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return <AuthFrame title="Reset your password" subtitle="Enter your account email and we’ll send instructions if it’s registered.">
+    {submitted ? <p role="status" className="auth-success">If that email address is registered, you will receive a password reset link shortly.</p> : <form className="auth-form" onSubmit={submit} noValidate>
+      <ErrorSummary>{error}</ErrorSummary>
+      <label htmlFor="forgot-email">Email</label><input id="forgot-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+      <button className="supplier-submit auth-submit" type="submit" disabled={loading}>{loading ? "Sending…" : "Send reset link"}</button>
+    </form>}
+    <p className="auth-switch"><a href="/login" onClick={(event) => { event.preventDefault(); navigate("/login"); }}>Back to sign in</a></p>
+  </AuthFrame>;
+}
+
+export function ResetPasswordPage({ navigate, token }) {
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState(token ? "" : "This password reset link is missing its token.");
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    if (!token) { setError("This password reset link is missing its token."); return; }
+    if (password.length < 8 || password.length > 128) { setError("Password must be between 8 and 128 characters."); return; }
+    if (password !== confirmation) { setError("The passwords do not match."); return; }
+    setLoading(true);
+    try {
+      await apiJson("/auth/reset-password", "POST", { token, new_password: password }, { publicRequest: true });
+      setSuccess(true);
+      window.setTimeout(() => navigate("/login"), 1800);
+    } catch {
+      setError("This reset link is invalid, expired, or already used. Request a new one to continue.");
+    } finally { setLoading(false); }
+  }
+
+  return <AuthFrame title="Choose a new password" subtitle="Reset links expire after a short time and can only be used once.">
+    {success ? <p role="status" className="auth-success">Your password was updated. Redirecting you to sign in…</p> : <>
+      <form className="auth-form" onSubmit={submit} noValidate>
+        <ErrorSummary>{error}</ErrorSummary>
+        <label htmlFor="reset-password">New password</label><input id="reset-password" type="password" autoComplete="new-password" minLength="8" maxLength="128" required value={password} onChange={(event) => setPassword(event.target.value)} />
+        <label htmlFor="reset-confirm">Confirm new password</label><input id="reset-confirm" type="password" autoComplete="new-password" maxLength="128" required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+        <button className="supplier-submit auth-submit" type="submit" disabled={loading || !token}>{loading ? "Updating…" : "Update password"}</button>
+      </form>
+      {error && <p className="auth-switch"><a href="/forgot-password" onClick={(event) => { event.preventDefault(); navigate("/forgot-password"); }}>Request a new reset link</a></p>}
+    </>}
+  </AuthFrame>;
+}
+
+export function ChangePasswordPage() {
+  const [values, setValues] = useState({ current_password: "", new_password: "", confirm_password: "" });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    if (!values.current_password || !values.new_password || !values.confirm_password) { setError("Complete all password fields."); return; }
+    if (values.new_password.length < 8 || values.new_password.length > 128) { setError("Password must be between 8 and 128 characters."); return; }
+    if (values.new_password !== values.confirm_password) { setError("The new passwords do not match."); return; }
+    setLoading(true);
+    try {
+      await apiJson("/auth/change-password", "POST", { current_password: values.current_password, new_password: values.new_password });
+      setValues({ current_password: "", new_password: "", confirm_password: "" });
+      setMessage("Your password has been changed successfully.");
+    } catch (cause) {
+      setError(cause.status === 400 ? "Your current password is incorrect, or the new password is invalid." : cause.message || "Could not change your password.");
+    } finally { setLoading(false); }
+  }
+
+  return <main className="supplier-container profile-container">
+    <header className="supplier-header"><p className="eyebrow">ACCOUNT</p><h1>Change password</h1><p>Choose a new password for your HealthCore account.</p></header>
+    {error && <ErrorSummary>{error}</ErrorSummary>}{message && <p role="status" className="auth-success">{message}</p>}
+    <form className="supplier-form profile-form" onSubmit={submit} noValidate>
+      <label htmlFor="current-password">Current password<input id="current-password" type="password" autoComplete="current-password" maxLength="128" required value={values.current_password} onChange={(event) => setValues({ ...values, current_password: event.target.value })} /></label>
+      <label htmlFor="new-password">New password<input id="new-password" type="password" autoComplete="new-password" minLength="8" maxLength="128" required value={values.new_password} onChange={(event) => setValues({ ...values, new_password: event.target.value })} /></label>
+      <label htmlFor="confirm-password">Confirm new password<input id="confirm-password" type="password" autoComplete="new-password" maxLength="128" required value={values.confirm_password} onChange={(event) => setValues({ ...values, confirm_password: event.target.value })} /></label>
+      <button className="supplier-submit" type="submit" disabled={loading}>{loading ? "Updating…" : "Change password"}</button>
+    </form>
+  </main>;
 }
 
 export function RegisterPage({ navigate }) {
