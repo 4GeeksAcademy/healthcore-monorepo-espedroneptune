@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { apiRequest } from "./auth/api.js";
 
-const API = import.meta.env.VITE_SUPPLIER_API_URL || "http://localhost:8000/api/v1";
+const API = import.meta.env.VITE_SUPPLIER_API_URL || "/api/v1";
 const categories = [
   ["medical_supplies", "Medical Supplies"], ["laboratory_services", "Laboratory Services"], ["pharmaceutical", "Pharmaceutical"],
   ["clinical_software", "Clinical Software"], ["it_infrastructure", "IT Infrastructure"], ["hr_and_payroll_software", "HR & Payroll Software"],
@@ -9,14 +10,7 @@ const categories = [
 ];
 
 async function request(path, options) {
-  const response = await fetch(`${API}${path}`, options);
-  if (!response.ok && response.status !== 204) {
-    let data = {};
-    try { data = await response.json(); } catch { /* The server may return a non-JSON error page. */ }
-    const detail = Array.isArray(data.detail) ? data.detail.map((item) => item.msg).join(", ") : data.detail?.message || data.detail;
-    throw new Error(detail || `HTTP ${response.status}`);
-  }
-  return response.status === 204 ? null : response.json();
+  return apiRequest(path, { ...options, baseURL: API });
 }
 
 export default function Suppliers({ onBack }) {

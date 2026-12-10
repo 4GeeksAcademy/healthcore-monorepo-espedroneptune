@@ -1,42 +1,36 @@
-"""FastAPI endpoints for session-scoped incident CSV analysis."""
+"""FastAPI endpoints for JWT-protected incident CSV analysis."""
 
 from __future__ import annotations
 
 import io
-import secrets
 import time
 from typing import Annotated
 
-from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
 from services.api.incident_analysis import IncidentCsvError, analyze_text, write_export
+from services.healthcore_api.auth_dependencies import get_current_user
 
+router = APIRouter()
 app = FastAPI(title="HealthCore Incident Analysis API", version="1.0.0")
-SESSION_COOKIE = "healthcore_analysis_session"
-SESSION_RESULTS: dict[str, tuple[float, dict[str, object]]] = {}
+USER_RESULTS: dict[int, tuple[float, dict[str, object]]] = {}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 SESSION_TTL_SECONDS = 60 * 60
 
 
-def session_key(request: Request) -> str:
-    """Return current browser session key or create an unpredictable key."""
-    return request.cookies.get(SESSION_COOKIE) or secrets.token_urlsafe(32)
-
-
 def prune_expired_sessions(now: float | None = None) -> None:
-    """Bound the process-local cache by deleting sessions older than the cookie TTL."""
+    """Bound temporary aggregate storage by deleting expired user results."""
     cutoff = (time.time() if now is None else now) - SESSION_TTL_SECONDS
-    for key, (updated_at, _) in list(SESSION_RESULTS.items()):
+    for key, (updated_at, _) in list(USER_RESULTS.items()):
         if updated_at < cutoff:
-            SESSION_RESULTS.pop(key, None)
+            USER_RESULTS.pop(key, None)
 
 
-@app.post("/api/incidents/analyze")
+@router.post("/api/incidents/analyze")
 async def analyze_incidents(
-    request: Request,
-    response: Response,
     file: Annotated[UploadFile, File(...)],
+    current_user: Annotated[dict, Depends(get_current_user)],
 ) -> dict[str, object]:
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Upload a file with a .csv extension.")
@@ -58,27 +52,19 @@ async def analyze_incidents(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="CSV could not be processed.") from exc
 
-    key = session_key(request)
     prune_expired_sessions()
-    SESSION_RESULTS[key] = (time.time(), analysis.to_dict())
-    response.set_cookie(
-        SESSION_COOKIE,
-        key,
-        httponly=True,
-        samesite="lax",
-        secure=request.url.scheme == "https",
-        max_age=SESSION_TTL_SECONDS,
-    )
+    USER_RESULTS[current_user["id"]] = (time.time(), analysis.to_dict())
     return analysis.to_dict()
 
 
-@app.get("/api/incidents/results/export")
-def export_latest_results(request: Request) -> StreamingResponse:
+@router.get("/api/incidents/results/export")
+def export_latest_results(
+    current_user: Annotated[dict, Depends(get_current_user)],
+) -> StreamingResponse:
     prune_expired_sessions()
-    key = request.cookies.get(SESSION_COOKIE)
-    cached = SESSION_RESULTS.get(key or "")
+    cached = USER_RESULTS.get(current_user["id"])
     if cached is None:
-        raise HTTPException(status_code=404, detail="No analysis is available for this browser session.")
+        raise HTTPException(status_code=404, detail="No analysis is available for this user.")
     _, results = cached
 
     # Reconstruct the small aggregate object from the JSON-safe cached result.
@@ -105,3 +91,6 @@ def export_latest_results(request: Request) -> StreamingResponse:
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="incident-analysis-results.csv"'},
     )
+
+
+app.include_router(router)

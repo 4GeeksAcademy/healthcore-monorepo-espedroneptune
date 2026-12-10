@@ -3,7 +3,11 @@ node_modules/
 __pycache__/
 *.pyc
 services/healthcore_api/db.json
+services/healthcore_api/auth_db.json
 services/healthcore_api/tests/test_db.json
+.env
+.env.*
+!.env.example
 # Private HealthCore incident data and local aggregate exports
 incidents-healthcore.csv
 results.csv
