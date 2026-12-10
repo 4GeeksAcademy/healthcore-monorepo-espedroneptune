@@ -32,7 +32,7 @@ From the repository root, use uv to install project/test dependencies, create th
 uv sync --extra dev --no-install-project
 cp .env.example .env
 openssl rand -hex 32  # copy output into SECRET_KEY in .env
-uv run uvicorn services.healthcore_api.main:app --host 0.0.0.0 --port 8000 --reload
+uv run --no-project uvicorn services.healthcore_api.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Open forwarded port 8000 and visit its Codespaces URL with `/docs` (or `http://localhost:8000/docs` locally). Configure `SECRET_KEY` and `ACCESS_TOKEN_EXPIRE_MINUTES` in `.env` or the process environment. Never commit the real `.env`; it is gitignored. Optional `HEALTHCORE_CORS_ORIGINS` is a JSON array. User/profile records are stored exclusively in `services/healthcore_api/auth_db.json` (TinyDB tables); suppliers remain in `db.json`. No user/profile relational database tables are created. Seed supplier data with:
@@ -71,6 +71,10 @@ Set `PASSWORD_RESET_SECRET_KEY` to a strong random secret that is **different** 
 
 Every supplier route requires a bearer token: `POST /api/v1/suppliers`, `GET /api/v1/suppliers`, `GET /api/v1/suppliers/{supplier_id}`, `PATCH /api/v1/suppliers/{supplier_id}/rate`, `PATCH /api/v1/suppliers/{supplier_id}/status`, and `DELETE /api/v1/suppliers/{supplier_id}`. The incident routes `POST /api/incidents/analyze` and `GET /api/incidents/results/export` also require a bearer token; their temporary aggregate results are scoped by authenticated user ID in process memory. `/api/v1/health` remains public.
 
+## Incident register
+
+Authenticated operational records are available under `/api/incidents`. The summary derives country from branch (the three UK branches map to UK; all other valid branches, including `central`, map to USA) and returns total/open counts. Severity or criticality is not inferred, and automatic compliance alerts are out of scope. A resolution timestamp is recorded only on the valid `in_progress` → `resolved` transition; duration is returned in seconds only when both timestamps are known. Legacy records without `resolved_at` remain unknown. The interface warns users before entering any incident fields not to enter patient names, dates of birth, medical record numbers, or contact details, and to use only opaque internal identifiers. This warning does not itself guarantee regulatory compliance. Raw incident descriptions must not be logged.
+
 ## Supplier endpoint details
 
 - `GET /api/v1/health`
@@ -88,5 +92,5 @@ Supplier requests use `categories` as a non-empty list. Country/currency must ma
 Run all Python tests from the repository root:
 
 ```bash
-uv run pytest -q services/healthcore_api/tests services/api/test_incident_analysis.py
+uv run --no-project pytest -q services/healthcore_api/tests services/api/test_incident_analysis.py
 ```

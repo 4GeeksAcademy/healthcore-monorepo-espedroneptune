@@ -33,7 +33,7 @@ export async function apiRequest(path, options = {}) {
 
   if (!response.ok) {
     if (response.status === 401 && isHealthCoreRequest) reportUnauthorized();
-    const detail = typeof data === "string" ? data : data?.detail;
+    const detail = typeof data === "string" ? data : data?.error?.message || data?.detail;
     const message = Array.isArray(detail)
       ? detail.map((item) => item.msg).join(", ")
       : typeof detail === "object" && detail !== null

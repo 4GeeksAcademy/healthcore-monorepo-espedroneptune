@@ -6,11 +6,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from services.api.main import router as incident_router
+from services.api.main import router as incident_analysis_router
 from .config import get_settings
 from .middleware.error_handler import register_error_handlers
 from .database.auth import close_database as close_auth_database
-from .routers import auth, profiles, suppliers, users
+from .routers import auth, incidents, profiles, suppliers, users
 
 settings = get_settings()
 
@@ -20,6 +20,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Close the lazy TinyDB connection when the application shuts down."""
     yield
     suppliers.close_database_connection()
+    incidents.close_database_connection()
     close_auth_database()
 
 
@@ -44,7 +45,8 @@ def create_app() -> FastAPI:
     application.include_router(auth.router, tags=["auth"])
     application.include_router(users.router, tags=["users"])
     application.include_router(profiles.router, tags=["profiles"])
-    application.include_router(incident_router)
+    application.include_router(incident_analysis_router)
+    application.include_router(incidents.router)
 
     @application.get("/api/v1/health", tags=["health"])
     def health_check() -> dict[str, str]:

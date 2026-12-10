@@ -18,7 +18,7 @@ npm run dev
 
 Vite binds to `0.0.0.0:5173`. To use another port, run `npm run dev -- --port 5174`.
 
-In Codespaces, start the FastAPI app from the repository root in a second terminal, forward port `8000`, then run this UI and open forwarded port `5173`. The Vite server proxies `/auth`, `/users`, `/profiles`, and `/api` to `http://localhost:8000`; the browser therefore uses same-origin requests without needing CORS configuration for the development proxy. Configure `SECRET_KEY` in the backend environment before starting it.
+In Codespaces, start the FastAPI app from the repository root in a second terminal, forward port `8000`, then run this UI and open forwarded port `5173`. Port `5173` is included in `.devcontainer/devcontainer.json`. The Vite server proxies `/auth`, `/users`, `/profiles`, and `/api` to `http://localhost:8000`; the browser therefore uses same-origin requests without needing CORS configuration for the development proxy. Configure `SECRET_KEY` in the backend environment before starting it.
 
 ## Authentication and account access
 
@@ -42,7 +42,9 @@ npm run build
 npm run preview
 ```
 
-The operations dashboard uses synthetic sample records only. Supplier create, list, filtering, rate edits, activation/suspension, and deletion use the supplier API. Talent Pipeline is available from Administration and retains candidate search, filters, profiles, registration/editing, status/stage updates, and notes. Its components, API client, and styles live in `src/talent-pipeline/` as part of this backoffice app. Incident Analysis processes uploaded CSV in memory, displays and exports aggregate metrics only, and keeps temporary results in API process memory keyed by authenticated user ID with a one-hour expiry. It does not persist patient-level data. The analyzer accepts files up to 10 MB; use synthetic data during development and testing. The application does not persist dashboard sample records or send patient data.
+The operations dashboard uses synthetic sample records only. Supplier create, list, filtering, rate edits, activation/suspension, and deletion use the supplier API. Talent Pipeline is available from Administration and retains candidate search, filters, profiles, registration/editing, status/stage updates, and notes. Its components, API client, and styles live in `src/talent-pipeline/` as part of this backoffice app. **Incident Manager** is an authenticated operational register for creating, filtering, viewing, and transitioning incidents. Before any incident fields, it warns users not to enter patient names, dates of birth, medical record numbers, or contact details; only opaque internal identifiers may be used when a patient reference is necessary. This warning is a safeguard and does not by itself guarantee regulatory compliance. Avoid logging raw incident descriptions. Incident summaries derive USA/UK totals and open counts from branch; there is no severity/critical classification and automatic compliance alerts remain out of scope. Resolved time and duration are shown only when known; historical records are not assigned invented resolution times. Incident API requests use the shared authenticated client and persisted TinyDB records. The legacy CSV aggregate analyzer remains available through its API for existing clients but is no longer the backoffice incident view. The application does not persist dashboard sample records or send patient data.
+
+Incident records are stored locally in `services/healthcore_api/incidents_db.json` during development. To optionally load the approved anonymized legacy dataset, place `incidents-healthcore.csv` at the repository root and run `uv run --no-project python scripts/seed_incidents.py`; import validation, transformations, idempotency, and expected metrics are described in `Centralized_Incident_Manager.md`. The CSV is not included in this workspace, so no historical records or expected metric totals have been loaded or verified.
 
 ## Tests and validation
 
@@ -50,7 +52,7 @@ From the repository root, install Python test dependencies and run backend tests
 
 ```sh
 uv sync --extra test --no-install-project
-uv run pytest -q services/healthcore_api/tests services/api/test_incident_analysis.py
+uv run --no-project pytest -q services/healthcore_api/tests services/api/test_incident_analysis.py
 ```
 
 From this directory, run the production frontend build with `npm run build`. Manual integration checks should cover registration/login, refresh persistence, protected-route redirects, supplier and incident API calls with a bearer token, profile updates, logout, and opening the separate public website without signing in.

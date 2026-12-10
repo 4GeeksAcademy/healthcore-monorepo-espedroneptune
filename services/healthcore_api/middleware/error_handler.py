@@ -30,18 +30,35 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(
-        _: Request, exc: RequestValidationError
+        request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         first_error: Mapping[str, object] = exc.errors()[0] if exc.errors() else {}
-        field = ".".join(str(part) for part in first_error.get("loc", ()))
+        location = list(first_error.get("loc", ()))
+        if location and location[0] in {"body", "query", "path"}:
+            location = location[1:]
+        field = ".".join(str(part) for part in location)
         message = str(first_error.get("msg", "Request validation failed"))
+        is_incident_request = request.url.path.startswith("/api/incidents")
         return JSONResponse(
-            status_code=422,
+            status_code=400 if is_incident_request else 422,
             content={
                 "error": {
                     "code": "VALIDATION_ERROR",
                     "message": message,
                     "details": {"field": field},
+                }
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected_error_handler(_: Request, __: Exception) -> JSONResponse:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "INTERNAL_SERVER_ERROR",
+                    "message": "An unexpected error occurred.",
+                    "details": {},
                 }
             },
         )
