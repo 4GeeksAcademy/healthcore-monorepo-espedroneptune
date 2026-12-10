@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { apiRequest } from "./auth/api.js";
 
 const REASON_LABELS = {
   invalid_clinic_id: "Invalid or missing clinic ID",
@@ -49,10 +50,7 @@ export default function Incidents({ onBack }) {
     try {
       const form = new FormData();
       form.append("file", file);
-      const response = await fetch("/api/incidents/analyze", { method: "POST", body: form, credentials: "same-origin" });
-      let data;
-      try { data = await response.json(); } catch { data = {}; }
-      if (!response.ok) throw new Error(data.detail || "Analysis failed. Check the CSV structure and try again.");
+      const data = await apiRequest("/api/incidents/analyze", { method: "POST", body: form });
       setResults(data);
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
@@ -66,13 +64,7 @@ export default function Incidents({ onBack }) {
   async function exportResults() {
     setError("");
     try {
-      const response = await fetch("/api/incidents/results/export", { credentials: "same-origin" });
-      if (!response.ok) {
-        let message = "Could not download analysis results.";
-        try { message = (await response.json()).detail || message; } catch { /* keep safe default */ }
-        throw new Error(message);
-      }
-      const blob = await response.blob();
+      const blob = await apiRequest("/api/incidents/results/export", { responseType: "blob" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;

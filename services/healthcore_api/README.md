@@ -1,6 +1,8 @@
 # HealthCore API
 
-The HealthCore API is a modular FastAPI monolith. Supplier management and TinyDB-backed accounts/profiles use stateless JWT authentication. The incident-analysis API is a separate app in `services/api/main.py` and uses the same authentication dependency.
+The HealthCore API is a modular FastAPI monolith. Supplier management, TinyDB-backed accounts/profiles, and the JWT-protected incident-analysis routes use the same authentication dependency. Incident analysis is defined in `services/api/main.py` and remains runnable as its own FastAPI app for its isolated tests; its router is also mounted in the main HealthCore app.
+
+The main API exposes `POST /auth/login`, `GET /auth/me`, `POST /users`, `GET /profiles/me`, `PUT /profiles/me`, and the supplier and incident routes below. This lets the backoffice use one same-origin API server for protected HealthCore requests.
 
 ## Structure
 
@@ -60,7 +62,7 @@ Open `/docs`, click **Authorize**, and enter the registered email in the OAuth2 
 
 ## Existing protected endpoints
 
-Every supplier route requires a bearer token: `POST /api/v1/suppliers`, `GET /api/v1/suppliers`, `GET /api/v1/suppliers/{supplier_id}`, `PATCH /api/v1/suppliers/{supplier_id}/rate`, `PATCH /api/v1/suppliers/{supplier_id}/status`, and `DELETE /api/v1/suppliers/{supplier_id}`. The separate incident API also protects `POST /api/incidents/analyze` and `GET /api/incidents/results/export`; its temporary aggregate results are isolated by TinyDB user ID rather than browser cookies. `/api/v1/health` remains public.
+Every supplier route requires a bearer token: `POST /api/v1/suppliers`, `GET /api/v1/suppliers`, `GET /api/v1/suppliers/{supplier_id}`, `PATCH /api/v1/suppliers/{supplier_id}/rate`, `PATCH /api/v1/suppliers/{supplier_id}/status`, and `DELETE /api/v1/suppliers/{supplier_id}`. The incident routes `POST /api/incidents/analyze` and `GET /api/incidents/results/export` also require a bearer token; their temporary aggregate results are scoped by authenticated user ID in process memory. `/api/v1/health` remains public.
 
 ## Supplier endpoint details
 
