@@ -6,12 +6,13 @@ import io
 import time
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
 from services.api.incident_analysis import IncidentCsvError, analyze_text, write_export
 from services.healthcore_api.auth_dependencies import get_current_user
 
+router = APIRouter()
 app = FastAPI(title="HealthCore Incident Analysis API", version="1.0.0")
 USER_RESULTS: dict[int, tuple[float, dict[str, object]]] = {}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -26,7 +27,7 @@ def prune_expired_sessions(now: float | None = None) -> None:
             USER_RESULTS.pop(key, None)
 
 
-@app.post("/api/incidents/analyze")
+@router.post("/api/incidents/analyze")
 async def analyze_incidents(
     file: Annotated[UploadFile, File(...)],
     current_user: Annotated[dict, Depends(get_current_user)],
@@ -56,7 +57,7 @@ async def analyze_incidents(
     return analysis.to_dict()
 
 
-@app.get("/api/incidents/results/export")
+@router.get("/api/incidents/results/export")
 def export_latest_results(
     current_user: Annotated[dict, Depends(get_current_user)],
 ) -> StreamingResponse:
@@ -90,3 +91,6 @@ def export_latest_results(
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="incident-analysis-results.csv"'},
     )
+
+
+app.include_router(router)

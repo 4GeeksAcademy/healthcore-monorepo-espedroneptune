@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from services.api.main import router as incident_router
 from .config import get_settings
 from .middleware.error_handler import register_error_handlers
 from .database.auth import close_database as close_auth_database
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
     application.include_router(auth.router, tags=["auth"])
     application.include_router(users.router, tags=["users"])
     application.include_router(profiles.router, tags=["profiles"])
+    application.include_router(incident_router)
 
     @application.get("/api/v1/health", tags=["health"])
     def health_check() -> dict[str, str]:

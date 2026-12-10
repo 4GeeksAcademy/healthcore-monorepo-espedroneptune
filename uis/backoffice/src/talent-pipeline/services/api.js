@@ -1,29 +1,5 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://playground.4geeks.com/tracker/api/v1';
-
-class ApiError extends Error {
-  constructor(message, statusCode, data) { super(message); this.name = 'ApiError'; this.statusCode = statusCode; this.data = data; }
-}
-
-async function handleResponse(response) {
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new ApiError(
-      errorData.message || `API error: ${response.statusText}`,
-      response.status,
-      errorData
-    );
-  }
-
-  if (response.status === 204) {
-    return undefined;
-  }
-
-  try {
-    return await response.json();
-  } catch {
-    throw new ApiError('Failed to parse response');
-  }
-}
+import { ApiError, apiRequest } from '../../auth/api.js';
 
 export const apiService = {
   async getCandidates(filters) {
@@ -34,61 +10,63 @@ export const apiService = {
     if (filters?.page) params.append('page', String(filters.page));
     if (filters?.limit) params.append('limit', String(filters.limit));
 
-    const response = await fetch(`${API_BASE_URL}/records?${params.toString()}`);
-    return handleResponse(response);
+    return apiRequest(`/records?${params.toString()}`, { baseURL: API_BASE_URL, authenticated: false });
   },
 
   async getCandidateById(id) {
-    const response = await fetch(`${API_BASE_URL}/records/${id}`);
-    return handleResponse(response);
+    return apiRequest(`/records/${id}`, { baseURL: API_BASE_URL, authenticated: false });
   },
 
   async createCandidate(data) {
-    const response = await fetch(`${API_BASE_URL}/records`, {
+    return apiRequest('/records', {
+      baseURL: API_BASE_URL,
+      authenticated: false,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    return handleResponse(response);
   },
 
   async updateCandidate(id, data) {
-    const response = await fetch(`${API_BASE_URL}/records/${id}`, {
+    return apiRequest(`/records/${id}`, {
+      baseURL: API_BASE_URL,
+      authenticated: false,
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    return handleResponse(response);
   },
 
   async patchCandidate(id, data) {
-    const response = await fetch(`${API_BASE_URL}/records/${id}`, {
+    return apiRequest(`/records/${id}`, {
+      baseURL: API_BASE_URL,
+      authenticated: false,
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    return handleResponse(response);
   },
 
   async getCandidateNotes(id) {
-    const response = await fetch(`${API_BASE_URL}/records/${id}/notes`);
-    return handleResponse(response);
+    return apiRequest(`/records/${id}/notes`, { baseURL: API_BASE_URL, authenticated: false });
   },
 
   async createCandidateNote(id, data) {
-    const response = await fetch(`${API_BASE_URL}/records/${id}/notes`, {
+    return apiRequest(`/records/${id}/notes`, {
+      baseURL: API_BASE_URL,
+      authenticated: false,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    return handleResponse(response);
   },
 
   async deleteCandidateNote(id, noteId) {
-    const response = await fetch(`${API_BASE_URL}/records/${id}/notes/${noteId}`, {
+    return apiRequest(`/records/${id}/notes/${noteId}`, {
+      baseURL: API_BASE_URL,
+      authenticated: false,
       method: 'DELETE',
     });
-    return handleResponse(response);
   },
 };
 
