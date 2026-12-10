@@ -36,7 +36,12 @@ def get_current_user(
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
         subject = payload.get("sub")
-        if not isinstance(subject, str) or not subject.isdigit() or "exp" not in payload:
+        if (
+            not isinstance(subject, str)
+            or not subject.isdigit()
+            or "exp" not in payload
+            or payload.get("purpose") == "password_reset"
+        ):
             raise unauthorized
         user_id = int(subject)
     except (JWTError, ValueError, TypeError) as exc:

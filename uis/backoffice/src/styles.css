@@ -170,6 +170,9 @@ tbody tr:hover { background: #f8faf7; }
 .auth-hint { margin: -5px 0 2px; color: var(--muted); font-size: 11px; }
 .auth-switch { margin: 22px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
 .auth-switch a { color: var(--forest); font-weight: 700; }
+.auth-inline-link { margin: 0 0 8px; text-align: right; font-size: 12px; }
+.auth-inline-link a { color: var(--forest); font-weight: 700; }
+.auth-success { padding: 12px 14px; border: 1px solid #b8d9c5; border-radius: 4px; background: #edf7f0; color: #20593c; font-size: 13px; line-height: 1.5; }
 .auth-loading { min-height: 100vh; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 24px; color: var(--muted); font-size: 14px; text-align: center; }
 .profile-container { padding-top: 30px; }
 .profile-form { max-width: 600px; }

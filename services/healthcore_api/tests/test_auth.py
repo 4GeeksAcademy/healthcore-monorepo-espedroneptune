@@ -1,6 +1,8 @@
 """Authentication, account, profile, and route protection tests."""
 
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,6 +13,7 @@ from services.healthcore_api.config import get_settings
 from services.healthcore_api.database.auth import AuthDatabase
 from services.healthcore_api.main import app
 from services.healthcore_api.services.auth import AuthService
+from services.healthcore_api.routers import auth as auth_router
 
 SECRET = "test-only-secret-key-that-is-long-enough"
 
@@ -18,9 +21,12 @@ SECRET = "test-only-secret-key-that-is-long-enough"
 @pytest.fixture
 def auth_context(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRET_KEY", SECRET)
+    monkeypatch.setenv("PASSWORD_RESET_SECRET_KEY", "separate-reset-test-secret-long-enough")
+    monkeypatch.setenv("FRONTEND_BASE_URL", "http://localhost:5173")
     monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
     get_settings.cache_clear()
     database = AuthDatabase(tmp_path / "auth-test.json")
+    auth_router._forgot_attempts.clear()
     app.dependency_overrides[get_auth_database] = lambda: database
     try:
         with TestClient(app) as client:
@@ -168,6 +174,111 @@ def test_owner_can_update_credentials_but_not_promote_and_deletion_removes_profi
     assert client.delete(f"/users/{user_id}", headers=auth_header(token)).status_code == 204
     assert database.get_user_by_id(user_id) is None
     assert database.get_profile_by_user_id(user_id) is None
+
+
+def test_forgot_password_is_generic_and_delivers_only_for_active_registered_account(auth_context, monkeypatch):
+    client, _ = auth_context
+    register(client)
+    sent = []
+    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda *args: sent.append(args))
+
+    registered = client.post("/auth/forgot-password", json={"email": "first@example.com"})
+    unknown = client.post("/auth/forgot-password", json={"email": "unknown@example.com"})
+    assert registered.status_code == unknown.status_code == 200
+    assert registered.json() == unknown.json()
+    assert len(sent) == 1
+    assert sent[0][0] == "first@example.com"
+    assert sent[0][1].startswith("http://localhost:5173/reset-password?token=")
+    assert "access_token" not in registered.text
+
+
+def test_reset_password_consumes_token_once_and_persists_used_state(auth_context, monkeypatch, tmp_path):
+    client, database = auth_context
+    created = register(client)
+    sent = []
+    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda *args: sent.append(args))
+    client.post("/auth/forgot-password", json={"email": "first@example.com"})
+    token = parse_qs(urlparse(sent[0][1]).query)["token"][0]
+    reset = client.post("/auth/reset-password", json={"token": token, "new_password": "new-secure-password"})
+    assert reset.status_code == 200
+    assert database.password_reset_tokens.all()[0]["used"] is True
+    assert client.post("/auth/reset-password", json={"token": token, "new_password": "another-password"}).status_code == 400
+    assert client.post("/auth/login", json={"email": "first@example.com", "password": "a-secure-password"}).status_code == 401
+    assert client.post("/auth/login", json={"email": "first@example.com", "password": "new-secure-password"}).status_code == 200
+
+    db_path = tmp_path / "auth-test.json"
+    reopened = AuthDatabase(db_path)
+    try:
+        assert reopened.password_reset_tokens.all()[0]["used"] is True
+        assert reopened.get_user_by_id(created.json()["id"]) is not None
+    finally:
+        reopened.close()
+
+
+def test_new_recovery_request_invalidates_the_previous_token(auth_context, monkeypatch):
+    client, database = auth_context
+    register(client)
+    sent = []
+    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda *args: sent.append(args))
+    client.post("/auth/forgot-password", json={"email": "first@example.com"})
+    first_token = parse_qs(urlparse(sent[-1][1]).query)["token"][0]
+    client.post("/auth/forgot-password", json={"email": "first@example.com"})
+    second_token = parse_qs(urlparse(sent[-1][1]).query)["token"][0]
+    assert database.password_reset_tokens.all()[0]["used"] is True
+    assert client.post("/auth/reset-password", json={"token": first_token, "new_password": "new-secure-password"}).status_code == 400
+    assert client.post("/auth/reset-password", json={"token": second_token, "new_password": "new-secure-password"}).status_code == 200
+
+
+def test_expired_or_unknown_reset_token_rejected(auth_context):
+    client, database = auth_context
+    register(client)
+    unknown_token = jwt.encode(
+        {"sub": "1", "jti": "untracked", "purpose": "password_reset", "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+        "separate-reset-test-secret-long-enough",
+        algorithm="HS256",
+    )
+    assert client.post("/auth/reset-password", json={"token": unknown_token, "new_password": "new-secure-password"}).status_code == 400
+    expired_jti = "expired-token-id"
+    database.insert_password_reset_token({
+        "token_hash": sha256(expired_jti.encode()).hexdigest(),
+        "user_id": 1,
+        "expires_at": int((datetime.now(timezone.utc) - timedelta(seconds=1)).timestamp()),
+        "used": False,
+    })
+    expired_token = jwt.encode(
+        {"sub": "1", "jti": expired_jti, "purpose": "password_reset", "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+        "separate-reset-test-secret-long-enough",
+        algorithm="HS256",
+    )
+    assert client.post("/auth/reset-password", json={"token": expired_token, "new_password": "new-secure-password"}).status_code == 400
+
+
+def test_reset_token_cannot_authenticate_and_access_token_cannot_reset(auth_context):
+    client, _ = auth_context
+    register(client)
+    access_secret_signed_reset = jwt.encode(
+        {"sub": "1", "purpose": "password_reset", "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+        SECRET,
+        algorithm="HS256",
+    )
+    assert client.get("/auth/me", headers=auth_header(access_secret_signed_reset)).status_code == 401
+    access_token = login(client)
+    assert client.post("/auth/reset-password", json={"token": access_token, "new_password": "new-secure-password"}).status_code == 400
+
+
+def test_change_password_requires_auth_and_current_password_and_revokes_reset_tokens(auth_context):
+    client, database = auth_context
+    register(client)
+    assert client.post("/auth/change-password", json={"current_password": "a-secure-password", "new_password": "new-secure-password"}).status_code == 401
+    token = login(client)
+    headers = auth_header(token)
+    assert client.post("/auth/change-password", json={"current_password": "wrong-password", "new_password": "new-secure-password"}, headers=headers).status_code == 400
+    database.insert_password_reset_token({"token_hash": "test-hash", "user_id": 1, "expires_at": int((datetime.now(timezone.utc) + timedelta(minutes=5)).timestamp()), "used": False})
+    changed = client.post("/auth/change-password", json={"current_password": "a-secure-password", "new_password": "new-secure-password"}, headers=headers)
+    assert changed.status_code == 200
+    assert database.password_reset_tokens.all()[0]["used"] is True
+    assert client.post("/auth/login", json={"email": "first@example.com", "password": "a-secure-password"}).status_code == 401
+    assert client.post("/auth/login", json={"email": "first@example.com", "password": "new-secure-password"}).status_code == 200
 
 
 def test_admin_can_modify_role_and_duplicate_email_is_rejected(auth_context):

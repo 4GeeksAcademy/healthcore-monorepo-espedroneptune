@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from passlib.hash import bcrypt
+import bcrypt
 
 from ..database.auth import AuthDatabase
 from ..models.auth import UserRole
@@ -27,7 +27,7 @@ class AuthService:
         user_id = self.database.insert_user(
             {
                 "email": normalized_email,
-                "hashed_password": bcrypt.hash(password),
+                "hashed_password": self.hash_password(password),
                 "is_active": True,
                 "role": UserRole.USER.value,
                 "created_at": datetime.now(timezone.utc).isoformat(),
@@ -57,10 +57,10 @@ class AuthService:
                 raise ValueError("A user with this email already exists")
             changes["email"] = normalized_email
         if "password" in changes:
-            changes["hashed_password"] = bcrypt.hash(changes.pop("password"))
+            changes["hashed_password"] = self.hash_password(changes.pop("password"))
         if "role" in changes and isinstance(changes["role"], UserRole):
             changes["role"] = changes["role"].value
-        self.database.update_user(user_id, changes)
+        self.database.update_user_and_invalidate_tokens(user_id, changes)
         return self.get_user_by_id(user_id)
 
     def delete_user(self, user_id: int) -> bool:
@@ -74,9 +74,38 @@ class AuthService:
             return None
         return self.get_profile(user_id)
 
+    def set_password(self, user_id: int, new_password: str) -> None:
+        self.validate_password(new_password)
+        self.database.update_password_and_invalidate_tokens(
+            user_id, self.hash_password(new_password)
+        )
+
+    def change_password(self, user_id: int, current_password: str, new_password: str) -> bool:
+        self.validate_password(new_password)
+        user = self.get_user_by_id(user_id)
+        if user is None or not self.verify_password(current_password, user["hashed_password"]):
+            return False
+        return self.database.update_password_and_invalidate_tokens(
+            user_id,
+            self.hash_password(new_password),
+            expected_hashed_password=user["hashed_password"],
+        )
+
+    @staticmethod
+    def validate_password(password: str) -> None:
+        if not 8 <= len(password) <= 128:
+            raise ValueError("Password must be between 8 and 128 characters")
+        if len(password.encode("utf-8")) > 72:
+            raise ValueError("Password must be no more than 72 UTF-8 bytes")
+
+    @classmethod
+    def hash_password(cls, password: str) -> str:
+        cls.validate_password(password)
+        return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("ascii")
+
     @staticmethod
     def verify_password(password: str, hashed_password: str) -> bool:
         try:
-            return bcrypt.verify(password, hashed_password)
-        except (TypeError, ValueError):
+            return bcrypt.checkpw(password.encode("utf-8"), hashed_password.encode("ascii"))
+        except (TypeError, ValueError, UnicodeError):
             return False
