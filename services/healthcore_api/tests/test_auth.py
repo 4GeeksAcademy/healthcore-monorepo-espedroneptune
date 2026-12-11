@@ -166,6 +166,37 @@ def test_missing_malformed_expired_and_inactive_tokens_return_401(auth_context):
     assert client.get("/auth/me", headers=auth_header(token)).status_code == 401
 
 
+def test_user_list_and_owner_read_validate_success_edge_and_missing_records(auth_context):
+    client, database = auth_context
+    created = register(client)
+    token = login(client)
+    headers = auth_header(token)
+
+    listed = client.get("/users", headers=headers)
+    assert listed.status_code == 200
+    assert [user["email"] for user in listed.json()] == ["first@example.com"]
+    assert "hashed_password" not in listed.text
+
+    owner = client.get(f"/users/{created.json()['id']}", headers=headers)
+    assert owner.status_code == 200
+    assert owner.json()["email"] == "first@example.com"
+    assert client.get("/users/not-an-id", headers=headers).status_code == 422
+
+    # Missing user lookups are distinguishable from cross-owner access denials.
+    database.update_user(created.json()["id"], {"role": "admin"})
+    headers = auth_header(login(client))
+    assert client.get("/users/987654", headers=headers).status_code == 404
+
+    malformed_update = client.put(
+        f"/users/{created.json()['id']}",
+        json={"password": "short"},
+        headers=headers,
+    )
+    assert malformed_update.status_code == 422
+    assert client.post("/auth/login", json={"email": "first@example.com", "password": "a-secure-password"}).status_code == 200
+    assert client.put("/users/987654", json={"email": "missing@example.com"}, headers=headers).status_code == 404
+
+
 def test_profile_read_update_and_cross_user_restrictions(auth_context):
     client, _ = auth_context
     first = register(client)
@@ -183,6 +214,22 @@ def test_profile_read_update_and_cross_user_restrictions(auth_context):
     assert client.put(f"/users/{first.json()['id']}", json={"role": "admin"}, headers=auth_header(token)).status_code == 403
     assert client.put(f"/users/{second.json()['id']}", json={"email": "changed@example.com"}, headers=auth_header(token)).status_code == 403
     assert client.delete(f"/users/{second.json()['id']}", headers=auth_header(token)).status_code == 403
+
+
+def test_profile_update_rejects_oversized_field_without_changing_saved_profile(auth_context):
+    client, database = auth_context
+    created = register(client, name="Before update")
+    token = login(client)
+    original = database.get_profile_by_user_id(created.json()["id"])
+
+    response = client.put(
+        "/profiles/me",
+        json={"name": "x" * 201, "phone": "555-0102", "address": "Still synthetic"},
+        headers=auth_header(token),
+    )
+
+    assert response.status_code == 422
+    assert database.get_profile_by_user_id(created.json()["id"]) == original
 
 
 def test_owner_can_update_credentials_but_not_promote_and_deletion_removes_profile(auth_context):
@@ -204,6 +251,19 @@ def test_owner_can_update_credentials_but_not_promote_and_deletion_removes_profi
     assert database.get_profile_by_user_id(user_id) is None
 
 
+def test_admin_deleting_nonexistent_user_returns_not_found_without_side_effects(auth_context):
+    client, database = auth_context
+    register(client)
+    database.update_user(1, {"role": "admin"})
+    admin_token = login(client)
+
+    response = client.delete("/users/987654", headers=auth_header(admin_token))
+
+    assert response.status_code == 404
+    assert database.get_user_by_id(1)["email"] == "first@example.com"
+    assert database.get_profile_by_user_id(1) is not None
+
+
 def test_forgot_password_is_generic_and_delivers_only_for_active_registered_account(auth_context, monkeypatch):
     client, _ = auth_context
     register(client)
@@ -218,6 +278,27 @@ def test_forgot_password_is_generic_and_delivers_only_for_active_registered_acco
     assert sent[0][0] == "first@example.com"
     assert sent[0][1].startswith("http://localhost:5173/reset-password?token=")
     assert "access_token" not in registered.text
+
+
+def test_forgot_password_rate_limit_stops_additional_email_and_token_side_effects(auth_context, monkeypatch):
+    client, database = auth_context
+    register(client)
+    sent = []
+    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda *args: sent.append(args))
+
+    responses = [
+        client.post("/auth/forgot-password", json={"email": "first@example.com"})
+        for _ in range(6)
+    ]
+
+    assert all(response.status_code == 200 for response in responses)
+    assert all(response.json()["message"] == auth_router.FORGOT_PASSWORD_MESSAGE for response in responses)
+    assert len(sent) == 5
+    tokens = database.password_reset_tokens.all()
+    assert len(tokens) == 5
+    assert sum(token["used"] is False for token in tokens) == 1
+    assert sum(token["used"] is True for token in tokens) == 4
+    assert len({token["token_hash"] for token in tokens}) == 5
 
 
 def test_password_email_failure_logs_no_recipient_or_reset_token(auth_context, monkeypatch, caplog):
@@ -328,6 +409,109 @@ def test_reset_token_cannot_authenticate_and_access_token_cannot_reset(auth_cont
     assert client.get("/auth/me", headers=auth_header(access_secret_signed_reset)).status_code == 401
     access_token = login(client)
     assert client.post("/auth/reset-password", json={"token": access_token, "new_password": "new-secure-password"}).status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected_status"),
+    [
+        ({"email": "first@example.com", "password": ""}, 401),
+        ({"email": "", "password": "a-secure-password"}, 422),
+    ],
+)
+def test_login_rejects_empty_credentials(auth_context, payload, expected_status):
+    client, _ = auth_context
+    response = client.post("/auth/login", json=payload)
+    assert response.status_code == expected_status
+
+
+def test_forgot_password_rejects_invalid_email_without_creating_token(auth_context, monkeypatch):
+    client, database = auth_context
+    sent = []
+    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda *args: sent.append(args))
+
+    response = client.post("/auth/forgot-password", json={"email": "not-an-email"})
+
+    assert response.status_code == 422
+    assert sent == []
+    assert database.password_reset_tokens.all() == []
+
+
+def test_access_token_with_invalid_signature_is_rejected(auth_context):
+    client, _ = auth_context
+    register(client)
+    token = jwt.encode(
+        {"sub": "1", "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+        "different-test-signing-key-long-enough",
+        algorithm="HS256",
+    )
+
+    response = client.get("/auth/me", headers=auth_header(token))
+
+    assert response.status_code == 401
+
+
+def test_profiles_report_missing_profile_without_cross_user_fallback(auth_context):
+    client, database = auth_context
+    created = register(client)
+    token = login(client)
+    database.profiles.truncate()
+
+    response = client.get("/profiles/me", headers=auth_header(token))
+
+    assert response.status_code == 404
+    assert database.get_profile_by_user_id(created.json()["id"]) is None
+
+
+def test_reset_password_rejects_password_over_bcrypt_byte_limit(auth_context, monkeypatch):
+    client, database = auth_context
+    register(client)
+    sent = []
+    monkeypatch.setattr(auth_router, "send_password_reset_email", lambda *args: sent.append(args))
+    client.post("/auth/forgot-password", json={"email": "first@example.com"})
+    token = parse_qs(urlparse(sent[0][1]).query)["token"][0]
+
+    response = client.post(
+        "/auth/reset-password",
+        json={"token": token, "new_password": "é" * 37},
+    )
+
+    assert response.status_code == 422
+    assert database.password_reset_tokens.all()[0]["used"] is False
+    assert AuthService(database).verify_password(
+        "a-secure-password", database.get_user_by_email("first@example.com")["hashed_password"]
+    )
+
+
+def test_auth_password_hashing_rejects_invalid_hashes_and_utf8_overflow():
+    hashed = AuthService.hash_password("long-enough-test-password")
+
+    assert hashed != "long-enough-test-password"
+    assert AuthService.verify_password("long-enough-test-password", hashed)
+    assert not AuthService.verify_password("another-password", hashed)
+    assert not AuthService.verify_password("long-enough-test-password", "not-a-bcrypt-hash")
+    with pytest.raises(ValueError, match="72 UTF-8 bytes"):
+        AuthService.hash_password("é" * 37)
+
+
+def test_reset_token_at_expiration_boundary_is_rejected(auth_context):
+    _, database = auth_context
+    created = AuthService(database).create_user("boundary@example.com", "a-secure-password", {})
+    database.insert_password_reset_token({
+        "token_hash": "boundary-hash",
+        "user_id": created["id"],
+        "expires_at": 1_800_000_000,
+        "used": False,
+    })
+
+    consumed = database.consume_password_reset_token(
+        "boundary-hash", created["id"], AuthService.hash_password("replacement-password"), 1_800_000_000
+    )
+
+    assert consumed is False
+    assert database.password_reset_tokens.all()[0]["used"] is False
+    assert AuthService(database).verify_password(
+        "a-secure-password", database.get_user_by_id(created["id"])["hashed_password"]
+    )
 
 
 def test_change_password_requires_auth_and_current_password_and_revokes_reset_tokens(auth_context):

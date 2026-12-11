@@ -307,3 +307,37 @@ def test_date_filters_and_empty_database(incident_client):
     payload = {"title": "Facility notice", "description": "Synthetic facility notice", "category": "facility_issue", "origin": "branch", "branch": "tampa_bay"}
     client.post("/api/incidents", json=payload, headers=headers)
     assert len(client.get(f"/api/incidents?date_from={datetime.now(timezone.utc).date().isoformat()}", headers=headers).json()) == 1
+
+
+def test_incident_retrieval_and_each_filter_are_applied(incident_client):
+    client, headers, _ = incident_client
+    base = {
+        "description": "Synthetic incident used to verify list filters.",
+        "origin": "internal",
+        "branch": "central",
+    }
+    first = client.post(
+        "/api/incidents",
+        json={**base, "title": "Synthetic IT issue", "category": "it_system"},
+        headers=headers,
+    ).json()
+    second = client.post(
+        "/api/incidents",
+        json={**base, "title": "Synthetic facility issue", "category": "facility_issue", "origin": "branch", "branch": "london_city"},
+        headers=headers,
+    ).json()
+
+    assert client.get(f"/api/incidents/{first['id']}", headers=headers).json()["id"] == first["id"]
+    assert {item["id"] for item in client.get("/api/incidents?status=open", headers=headers).json()} == {first["id"], second["id"]}
+    assert [item["id"] for item in client.get("/api/incidents?origin=branch", headers=headers).json()] == [second["id"]]
+    assert [item["id"] for item in client.get("/api/incidents?branch=london_city", headers=headers).json()] == [second["id"]]
+    today = datetime.now(timezone.utc).date().isoformat()
+    assert {item["id"] for item in client.get(f"/api/incidents?date_from={today}&date_to={today}", headers=headers).json()} == {first["id"], second["id"]}
+
+
+def test_incident_missing_and_invalid_category_failures(incident_client):
+    client, headers, _ = incident_client
+
+    assert client.get("/api/incidents/missing", headers=headers).status_code == 404
+    assert client.get("/api/incidents?branch=unknown-branch", headers=headers).status_code == 400
+    assert client.get("/api/incidents?origin=unknown-origin", headers=headers).status_code == 400

@@ -130,3 +130,29 @@ def test_seed_database_closes_resource_when_seeding_fails(monkeypatch):
             supplier_seed.seed_database()
 
       assert database.closed is True
+
+
+def test_supplier_list_filters_by_country_and_category(client):
+      usa = client.post("/api/v1/suppliers", json=valid_supplier()).json()
+      uk = client.post("/api/v1/suppliers", json=valid_supplier(
+            name="Synthetic UK Partner", country="UK", currency="GBP", categories=["training_platforms"]
+      )).json()
+
+      assert [item["id"] for item in client.get("/api/v1/suppliers?country=USA").json()] == [usa["id"]]
+      assert [item["id"] for item in client.get("/api/v1/suppliers?category=training_platforms").json()] == [usa["id"], uk["id"]]
+      assert [item["id"] for item in client.get("/api/v1/suppliers?country=UK&category=training_platforms").json()] == [uk["id"]]
+
+
+def test_supplier_unauthorized_and_missing_update_endpoints(client):
+      authorized_headers = client.headers.pop("Authorization")
+      try:
+            assert client.get("/api/v1/suppliers").status_code == 401
+            assert client.post("/api/v1/suppliers", json=valid_supplier()).status_code == 401
+            assert client.patch("/api/v1/suppliers/999/rate", json={"monthly_rate": 10}).status_code == 401
+      finally:
+            client.headers["Authorization"] = authorized_headers
+
+      assert client.get("/api/v1/suppliers/999").status_code == 404
+      assert client.patch("/api/v1/suppliers/999/rate", json={"monthly_rate": 10}).status_code == 404
+      assert client.patch("/api/v1/suppliers/999/status", json={"status": "active"}).status_code == 404
+      assert client.delete("/api/v1/suppliers/999").status_code == 404
