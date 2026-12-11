@@ -65,8 +65,8 @@ def analyze_stream(stream: TextIO) -> Analysis:
     try:
         reader = csv.DictReader(stream, strict=True)
         headers = set(reader.fieldnames or [])
-    except csv.Error as exc:
-        raise IncidentCsvError("CSV header could not be parsed.") from exc
+    except (csv.Error, UnicodeDecodeError) as exc:
+        raise IncidentCsvError("CSV header could not be parsed as valid UTF-8 CSV.") from exc
 
     missing_columns = REQUIRED_COLUMNS - OPTIONAL_COLUMNS - headers
     if missing_columns:
@@ -88,6 +88,9 @@ def analyze_stream(stream: TextIO) -> Analysis:
             if None in row:
                 raise IncidentCsvError("CSV contains a row with more fields than the header.")
             total += 1
+            if any(value is None for value in row.values()):
+                reason_counts["malformed_column_count"] += 1
+                continue
             # Do not retain records or include values from rows in messages.
             row_errors = validate_historical_row(row)
             category = (row.get("category") or "").strip()

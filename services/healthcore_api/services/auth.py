@@ -33,7 +33,11 @@ class AuthService:
                 "created_at": datetime.now(timezone.utc).isoformat(),
             }
         )
-        self.database.insert_profile({"user_id": user_id, **profile})
+        try:
+            self.database.insert_profile({"user_id": user_id, **profile})
+        except Exception:
+            self.database.delete_user(user_id)
+            raise
         return self.get_user_by_id(user_id)  # type: ignore[return-value]
 
     def get_user_by_id(self, user_id: int) -> dict[str, Any] | None:

@@ -52,8 +52,9 @@ def main() -> int:
     try:
         with args.csv_path.open("r", encoding="utf-8-sig", newline="") as source:
             analysis = analyze_stream(source)
-    except (OSError, UnicodeError, IncidentCsvError, csv.Error) as exc:
-        print(f"Could not analyze CSV: {exc}", file=sys.stderr)
+    except (OSError, UnicodeError, IncidentCsvError, csv.Error):
+        # Exception details can contain the input path or untrusted CSV text.
+        print("Could not analyze CSV. Check that the file is readable and valid UTF-8 CSV.", file=sys.stderr)
         return 1
 
     print_summary(analysis)

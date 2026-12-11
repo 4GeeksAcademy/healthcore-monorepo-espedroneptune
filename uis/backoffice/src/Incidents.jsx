@@ -17,7 +17,16 @@ const ORIGINS = [["customer", "Customer"], ["branch", "Branch staff"], ["interna
 const STATUSES = [["open", "Open"], ["in_progress", "In progress"], ["resolved", "Resolved"], ["discarded", "Discarded"]];
 const nextStatuses = { open: ["in_progress", "discarded"], in_progress: ["resolved", "discarded"], resolved: [], discarded: [] };
 const label = (values, key) => values.find(([value]) => value === key)?.[1] || key?.replaceAll("_", " ") || "—";
-const formatDate = (value) => new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+const formatDate = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Unavailable" : new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(date);
+};
+const validRecords = (value) => Array.isArray(value) && value.every((item) => item && typeof item === "object" && !Array.isArray(item));
+const validSummary = (value) => value && typeof value === "object" && !Array.isArray(value)
+  && Number.isFinite(value.total_incidents)
+  && value.by_status && typeof value.by_status === "object" && !Array.isArray(value.by_status)
+  && value.by_category && typeof value.by_category === "object" && !Array.isArray(value.by_category)
+  && value.by_country && typeof value.by_country === "object" && !Array.isArray(value.by_country);
 
 function SelectField({ id, title, prompt, choices, value, onChange }) {
   return <label className="field-control" htmlFor={id}>{title}<select id={id} value={value} onChange={onChange}><option value="">{prompt}</option>{choices.map(([key, name]) => <option value={key} key={key}>{name}</option>)}</select></label>;
@@ -41,15 +50,21 @@ export default function Incidents({ onBack }) {
   const loadIncidents = useCallback(async () => {
     setLoading(true); setError("");
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
-    try { setItems(await apiRequest(`/api/incidents${query.size ? `?${query}` : ""}`)); }
-    catch (cause) { setError(cause.message || "Incidents could not be loaded."); }
+    try {
+      const result = await apiRequest(`/api/incidents${query.size ? `?${query}` : ""}`);
+      if (!validRecords(result)) throw new Error("unexpected response");
+      setItems(result);
+    } catch { setError("Incidents could not be loaded. Check your connection and try again."); }
     finally { setLoading(false); }
   }, [filters]);
 
   const loadSummary = useCallback(async () => {
     setSummaryLoading(true); setSummaryError("");
-    try { setSummary(await apiRequest("/api/incidents/summary")); }
-    catch (cause) { setSummaryError(cause.message || "Summary is unavailable."); }
+    try {
+      const result = await apiRequest("/api/incidents/summary");
+      if (!validSummary(result)) throw new Error("unexpected response");
+      setSummary(result);
+    } catch { setSummaryError("The incident summary is unavailable. Please try again."); }
     finally { setSummaryLoading(false); }
   }, []);
 
@@ -64,7 +79,7 @@ export default function Incidents({ onBack }) {
       setForm({ title: "", description: "", category: "", origin: "", branch: "" });
       setFormMessage("Incident registered.");
       await Promise.all([loadIncidents(), loadSummary()]);
-    } catch (cause) { setFormError(cause.message || "The incident could not be registered."); }
+    } catch { setFormError("The incident could not be registered. Check your connection and try again."); }
     finally { setSaving(false); }
   }
 
@@ -74,7 +89,7 @@ export default function Incidents({ onBack }) {
       await apiJson(`/api/incidents/${encodeURIComponent(item.id)}/status`, "PATCH", { status });
       await Promise.all([loadIncidents(), loadSummary()]);
       if (selected?.id === item.id) setSelected(null);
-    } catch (cause) { setError(cause.message || "The status could not be updated."); }
+    } catch { setError("The status could not be updated. Please try again."); }
     finally { setActionId(""); }
   }
 

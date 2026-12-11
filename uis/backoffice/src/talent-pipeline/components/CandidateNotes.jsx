@@ -17,9 +17,11 @@ export function CandidateNotes({ candidateId, candidateName }) {
     try {
       setLoading(true);
       setError('');
-      setNotes((await apiService.getCandidateNotes(candidateId)) || []);
-    } catch (requestError) {
-      setError(requestError.message || 'Failed to load notes');
+      const result = await apiService.getCandidateNotes(candidateId);
+      if (!Array.isArray(result)) throw new Error('unexpected response');
+      setNotes(result);
+    } catch {
+      setError('Notes could not be loaded. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -43,8 +45,8 @@ export function CandidateNotes({ candidateId, candidateName }) {
       setSuccess(true);
       await load();
       setTimeout(() => setSuccess(false), 2500);
-    } catch (requestError) {
-      setSubmitError(requestError.message || 'Failed to add note');
+    } catch {
+      setSubmitError('The note could not be added. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -57,8 +59,8 @@ export function CandidateNotes({ candidateId, candidateName }) {
       setError('');
       await apiService.deleteCandidateNote(candidateId, noteId);
       setNotes((current) => current.filter((note) => note.id !== noteId));
-    } catch (requestError) {
-      setError(requestError.message || 'Failed to delete note');
+    } catch {
+      setError('The note could not be deleted. Please try again.');
     } finally {
       setDeleting('');
     }

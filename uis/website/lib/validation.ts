@@ -51,5 +51,6 @@ const isValidEmail = (email: string): boolean => {
 
 const isValidPhone = (phone: string): boolean => {
   const phoneRegex = /^[\d\s\-\+\(\)]{10,}$/;
-  return phoneRegex.test(phone.replace(/\D/g, '').length >= 10);
+  const digits = phone.replace(/\D/g, '');
+  return digits.length >= 10 && phoneRegex.test(phone);
 };

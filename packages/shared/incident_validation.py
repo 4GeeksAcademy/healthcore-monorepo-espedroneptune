@@ -24,6 +24,7 @@ REQUIRED_COLUMNS = {
 }
 OPTIONAL_COLUMNS = {"satisfaction_score"}
 REASON_LABELS = {
+    "malformed_column_count": "Malformed CSV column count",
     "invalid_incident_id": "Invalid or missing incident_id",
     "invalid_date": "Invalid or missing date",
     "invalid_clinic_id": "Invalid or missing clinic_id",

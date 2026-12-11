@@ -5,6 +5,7 @@ from hashlib import sha256
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from jose import jwt
 
@@ -12,8 +13,10 @@ from services.healthcore_api.auth_dependencies import get_auth_database
 from services.healthcore_api.config import get_settings
 from services.healthcore_api.database.auth import AuthDatabase
 from services.healthcore_api.main import app
+from services.healthcore_api.middleware.error_handler import register_error_handlers
 from services.healthcore_api.services.auth import AuthService
 from services.healthcore_api.routers import auth as auth_router
+from services.healthcore_api.services.email import EmailDeliveryError
 
 SECRET = "test-only-secret-key-that-is-long-enough"
 
@@ -79,6 +82,20 @@ def test_registration_rejects_role_and_duplicate_email(auth_context):
     assert register(client).status_code == 409
 
 
+def test_registration_removes_user_when_profile_insertion_fails(auth_context, monkeypatch):
+    _, database = auth_context
+
+    def fail_profile_insert(_profile):
+        raise RuntimeError("profile storage failure")
+
+    monkeypatch.setattr(database, "insert_profile", fail_profile_insert)
+    service = AuthService(database)
+
+    with pytest.raises(RuntimeError, match="profile storage failure"):
+        service.create_user("rollback@example.com", "a-secure-password", {"name": ""})
+    assert database.get_user_by_email("rollback@example.com") is None
+
+
 def test_invalid_email_and_password_payloads_rejected(auth_context):
     client, _ = auth_context
     assert client.post("/users", json={"email": "not-email", "password": "a-secure-password"}).status_code == 422
@@ -109,6 +126,17 @@ def test_oauth2_form_login_works_for_swagger(auth_context):
     )
     assert response.status_code == 200
     assert response.json()["token_type"] == "bearer"
+
+
+def test_login_malformed_json_returns_validation_error(auth_context):
+    client, _ = auth_context
+    response = client.post(
+        "/auth/login",
+        content='{"email":',
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["message"] == "Provide email and password"
 
 
 def test_bad_credentials_and_inactive_account_rejected(auth_context):
@@ -190,6 +218,42 @@ def test_forgot_password_is_generic_and_delivers_only_for_active_registered_acco
     assert sent[0][0] == "first@example.com"
     assert sent[0][1].startswith("http://localhost:5173/reset-password?token=")
     assert "access_token" not in registered.text
+
+
+def test_password_email_failure_logs_no_recipient_or_reset_token(auth_context, monkeypatch, caplog):
+    client, database = auth_context
+    register(client)
+
+    def fail_delivery(email, reset_url, _expires_minutes):
+        raise EmailDeliveryError(f"failed for {email}: {reset_url}")
+
+    monkeypatch.setattr(auth_router, "send_password_reset_email", fail_delivery)
+    response = client.post("/auth/forgot-password", json={"email": "first@example.com"})
+
+    assert response.status_code == 200
+    assert response.json()["message"] == auth_router.FORGOT_PASSWORD_MESSAGE
+    assert "first@example.com" not in caplog.text
+    assert "reset-password?token=" not in caplog.text
+    assert database.password_reset_tokens.all()[0]["used"] is True
+
+
+def test_unexpected_exception_is_logged_without_sensitive_context(caplog):
+    test_app = FastAPI()
+    register_error_handlers(test_app)
+
+    @test_app.get("/private/path")
+    def fail():
+        raise RuntimeError("patient@example.com bearer-secret /private/data")
+
+    with TestClient(test_app, raise_server_exceptions=False) as client:
+        response = client.get("/private/path")
+
+    assert response.status_code == 500
+    assert response.json()["error"]["message"] == "An unexpected error occurred."
+    assert "Unhandled API exception" in caplog.text
+    assert "patient@example.com" not in caplog.text
+    assert "bearer-secret" not in caplog.text
+    assert "/private/data" not in caplog.text
 
 
 def test_reset_password_consumes_token_once_and_persists_used_state(auth_context, monkeypatch, tmp_path):
