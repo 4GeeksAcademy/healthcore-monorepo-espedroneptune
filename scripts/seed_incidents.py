@@ -106,8 +106,6 @@ def report_metric_comparison(db: IncidentDatabase) -> bool:
 
 def seed(path: Path = CSV_PATH, db: IncidentDatabase | None = None) -> dict[str, int]:
     """Validate, transform, and idempotently insert rows from a CSV file."""
-    if not path.is_file():
-        raise FileNotFoundError(f"Historical CSV not found at {path}")
     owns_database = db is None
     database = db or IncidentDatabase()
     counts = Counter(total_processed=0, valid=0, invalid=0, inserted=0, duplicate=0)
@@ -123,6 +121,12 @@ def seed(path: Path = CSV_PATH, db: IncidentDatabase | None = None) -> dict[str,
                 if row is None or all(value is None for value in row.values()):
                     continue
                 if None in row:
+                    counts["invalid"] += 1
+                    counts["total_processed"] += 1
+                    invalid_reasons["malformed_column_count"] += 1
+                    print(f"Skipped CSV row {line_number}: malformed_column_count")
+                    continue
+                if any(value is None for value in row.values()):
                     counts["invalid"] += 1
                     counts["total_processed"] += 1
                     invalid_reasons["malformed_column_count"] += 1
@@ -149,6 +153,10 @@ def seed(path: Path = CSV_PATH, db: IncidentDatabase | None = None) -> dict[str,
                     continue
                 database.create(transformed, source_id=source_id or None)
                 counts["inserted"] += 1
+    except (csv.Error, UnicodeError) as exc:
+        if owns_database:
+            database.close()
+        raise ValueError("Historical CSV could not be parsed. Check that it is valid UTF-8 CSV.") from exc
     except Exception:
         if owns_database:
             database.close()
@@ -161,12 +169,24 @@ def seed(path: Path = CSV_PATH, db: IncidentDatabase | None = None) -> dict[str,
         print("Invalid reason totals:")
         for reason, count in sorted(invalid_reasons.items()):
             print(f"  {reason}: {count}")
-    matched = report_metric_comparison(database)
-    if owns_database:
-        database.close()
-    counts["metrics_match"] = int(matched)
+    try:
+        matched = report_metric_comparison(database)
+        counts["metrics_match"] = int(matched)
+    finally:
+        if owns_database:
+            database.close()
     return dict(counts)
 
 
+def main() -> int:
+    try:
+        result = seed(path=CSV_PATH)
+    except Exception:
+        # Never echo exception details: they can contain a filesystem path or row data.
+        print("Could not seed historical incidents. Check that the CSV is readable and valid.", file=sys.stderr)
+        return 1
+    return 0 if result.get("metrics_match", 0) else 1
+
+
 if __name__ == "__main__":
-    seed()
+    raise SystemExit(main())

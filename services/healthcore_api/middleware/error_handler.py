@@ -1,11 +1,14 @@
 """Standardized application error responses."""
 
 from collections.abc import Mapping
+import logging
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger(__name__)
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -51,7 +54,14 @@ def register_error_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def unexpected_error_handler(_: Request, __: Exception) -> JSONResponse:
+    async def unexpected_error_handler(request: Request, exc: Exception) -> JSONResponse:
+        # Do not log the exception text or traceback: either can contain secrets,
+        # request data, patient information, or filesystem paths.
+        logger.error(
+            "Unhandled API exception (method=%s, exception_type=%s)",
+            request.method,
+            type(exc).__name__,
+        )
         return JSONResponse(
             status_code=500,
             content={

@@ -10,9 +10,9 @@ Key concepts:
 """
 
 from typing import Optional
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 # Valid product categories (enum values from BRIEFING_supplier.md)
@@ -76,8 +76,41 @@ class SupplierCreate(BaseModel):
         default=None, 
         description="YYYY-MM-DD format"
     )
-    contact_email: Optional[str] = Field(default=None, description="Supplier account manager email")
+    contact_email: Optional[EmailStr] = Field(default=None, description="Supplier account manager email")
     notes: Optional[str] = Field(default=None, description="Internal notes")
+
+    @field_validator("name")
+    @classmethod
+    def validate_name_not_blank(cls, value: str) -> str:
+        """Reject names that contain no non-whitespace characters."""
+        value = value.strip()
+        if not value:
+            raise ValueError("Supplier name must not be blank")
+        return value
+
+    @field_validator("contract_renewal_date")
+    @classmethod
+    def validate_contract_renewal_date(cls, value: Optional[str]) -> Optional[str]:
+        """Require a real calendar date in the existing YYYY-MM-DD format."""
+        if value is None:
+            return None
+        if not value.strip():
+            raise ValueError("Contract renewal date must not be blank")
+        try:
+            date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("Contract renewal date must be a valid YYYY-MM-DD date") from exc
+        if len(value) != 10:
+            raise ValueError("Contract renewal date must be a valid YYYY-MM-DD date")
+        return value
+
+    @field_validator("contact_email", mode="before")
+    @classmethod
+    def reject_blank_contact_email(cls, value: Optional[str]) -> Optional[str]:
+        """Reject whitespace-only contact values while leaving null optional."""
+        if isinstance(value, str) and not value.strip():
+            raise ValueError("Contact email must not be blank")
+        return value
 
     @field_validator("currency")
     @classmethod

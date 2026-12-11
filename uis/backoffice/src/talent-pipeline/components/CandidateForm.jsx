@@ -65,8 +65,8 @@ export function CandidateForm({
 			});
 			setSuccess(true);
 			setTimeout(() => onSuccess?.(), 1500);
-		} catch (submitError) {
-			setError(submitError.message || 'Failed to save candidate');
+		} catch {
+			setError('The candidate could not be saved. Check your connection and try again.');
 			setSuccess(false);
 		} finally {
 			setLoading(false);

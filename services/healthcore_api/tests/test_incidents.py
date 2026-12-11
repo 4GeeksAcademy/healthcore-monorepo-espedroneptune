@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 from datetime import datetime, timezone
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -222,6 +223,78 @@ def test_historical_id_fallback_when_incident_id_column_missing(tmp_path):
         assert seed(source, db=db)["duplicate"] == 1
     finally:
         db.close()
+
+
+def test_seed_short_and_extra_rows_are_handled_without_exposing_synthetic_values(tmp_path, capsys):
+    short_row_csv = tmp_path / "synthetic-short-row.csv"
+    short_row_csv.write_text(
+        "incident_id,date,clinic_id,country,category,description,status,patient_id,satisfaction_score\n"
+        "HC-ABC123,2026-01-02,US-TX-01,US,APPOINTMENT,Synthetic description,OPEN,PAT-ABC123\n",
+        encoding="utf-8",
+    )
+    db = IncidentDatabase(tmp_path / "short-row-db.json")
+    try:
+        counts = seed(short_row_csv, db=db)
+        assert counts["invalid"] == 1
+        assert counts["inserted"] == 0
+        output = capsys.readouterr().out
+        assert "malformed_column_count" in output
+        assert "HC-ABC123" not in output
+        assert "PAT-ABC123" not in output
+
+        extra_row_csv = tmp_path / "synthetic-extra-row.csv"
+        extra_row_csv.write_text(
+            "incident_id,date,clinic_id,country,category,description,status,patient_id\n"
+            "HC-DEF456,2026-01-02,US-TX-01,US,APPOINTMENT,Synthetic description,OPEN,PAT-DEF456,SECRET-EXTRA\n",
+            encoding="utf-8",
+        )
+        assert seed(extra_row_csv, db=db)["invalid"] == 1
+        output = capsys.readouterr().out
+        assert "malformed_column_count" in output
+        assert "SECRET-EXTRA" not in output
+        assert "PAT-DEF456" not in output
+    finally:
+        db.close()
+
+
+def test_seed_cli_missing_file_is_nonzero_and_does_not_echo_path(tmp_path, monkeypatch, capsys):
+    from scripts import seed_incidents
+
+    missing_private_csv = tmp_path / "PAT-ABC123-missing.csv"
+    monkeypatch.setattr(seed_incidents, "CSV_PATH", missing_private_csv)
+    monkeypatch.setattr(sys, "argv", ["seed_incidents.py"])
+    assert seed_incidents.main() == 1
+    captured = capsys.readouterr()
+    assert str(missing_private_csv) not in captured.err
+    assert "PAT-ABC123" not in captured.err
+    assert captured.err.startswith("Could not seed historical incidents.")
+
+
+def test_seed_cli_metric_mismatch_returns_nonzero_and_closes_owned_database(tmp_path, monkeypatch, capsys):
+    from scripts import seed_incidents
+
+    class MismatchedDatabase:
+        closed = False
+
+        def summary(self):
+            return {"by_status": {}, "by_category": {}, "by_branch": {}}
+
+        def close(self):
+            self.closed = True
+
+    database = MismatchedDatabase()
+    monkeypatch.setattr(seed_incidents, "IncidentDatabase", lambda: database)
+    # An empty schema-valid synthetic CSV keeps this test independent of absent historical source data.
+    csv_path = tmp_path / "synthetic-metric-mismatch.csv"
+    monkeypatch.setattr(seed_incidents, "CSV_PATH", csv_path)
+    csv_path.write_text(
+        "incident_id,date,clinic_id,country,category,description,status,patient_id\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(sys, "argv", ["seed_incidents.py"])
+    assert seed_incidents.main() == 1
+    assert "DO NOT MATCH" in capsys.readouterr().out
+    assert database.closed is True
 
 
 def test_date_filters_and_empty_database(incident_client):

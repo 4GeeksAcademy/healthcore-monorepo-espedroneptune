@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -68,6 +69,27 @@ def test_missing_headers_and_malformed_csv_are_rejected():
         analyze_text(HEADER + '"unterminated\n')
     with pytest.raises(IncidentCsvError, match="more fields"):
         analyze_text(HEADER + row(1).rstrip() + ",extra\n")
+
+
+def test_short_csv_row_is_counted_as_invalid_without_echoing_values():
+    result = analyze_text(HEADER + "HC-ABC123,2026-01-01,US-TX-01,US,APPOINTMENT,Synthetic report,OPEN,PAT-ABC123\n")
+    assert result.total_records == 1
+    assert result.valid_records == 0
+    assert result.invalid_reasons == {"malformed_column_count": 1}
+    assert "PAT-ABC123" not in repr(result.to_dict())
+
+
+def test_analyzer_cli_failure_uses_safe_stderr_and_nonzero_exit(tmp_path, monkeypatch, capsys):
+    from scripts import analyze
+
+    synthetic_patient_path = tmp_path / "PAT-ABC123-private.csv"
+    monkeypatch.setattr(sys, "argv", ["analyze.py", str(synthetic_patient_path)])
+    assert analyze.main() == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("Could not analyze CSV.")
+    assert str(synthetic_patient_path) not in captured.err
+    assert "PAT-ABC123" not in captured.err
 
 
 def test_empty_header_only_and_blank_lines():

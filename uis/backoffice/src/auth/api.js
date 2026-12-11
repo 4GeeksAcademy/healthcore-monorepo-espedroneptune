@@ -22,23 +22,35 @@ export async function apiRequest(path, options = {}) {
   const requestHeaders = new Headers(headers);
   if (token && isHealthCoreRequest) requestHeaders.set("Authorization", `Bearer ${token}`);
 
-  const response = await fetch(`${baseURL.replace(/\/$/, "")}${path}`, { ...requestOptions, headers: requestHeaders });
+  let response;
+  try {
+    response = await fetch(`${baseURL.replace(/\/$/, "")}${path}`, { ...requestOptions, headers: requestHeaders });
+  } catch {
+    throw new ApiError("We could not reach the service. Check your connection and try again.", 0, null);
+  }
+  if (response.status === 401 && isHealthCoreRequest) reportUnauthorized();
   if (responseType === "blob" && response.ok) return response.blob();
   let data;
+  let invalidJson = false;
   if (response.status !== 204) {
     const contentType = response.headers.get("content-type") || "";
-    if (contentType.includes("application/json")) data = await response.json().catch(() => ({}));
+    if (contentType.includes("application/json")) {
+      try { data = await response.json(); }
+      catch { invalidJson = true; }
+    }
     else data = await response.text().catch(() => "");
   }
 
+  if (invalidJson) throw new ApiError("The server returned an invalid response. Please try again.", response.status, null);
+
   if (!response.ok) {
-    if (response.status === 401 && isHealthCoreRequest) reportUnauthorized();
-    const detail = typeof data === "string" ? data : data?.error?.message || data?.detail;
-    const message = Array.isArray(detail)
-      ? detail.map((item) => item.msg).join(", ")
-      : typeof detail === "object" && detail !== null
-        ? detail.message || "Request failed"
-        : detail || `Request failed (${response.status})`;
+    const message = response.status >= 500
+      ? "The service is temporarily unavailable. Please try again shortly."
+      : response.status === 401 ? "Please sign in again to continue."
+        : response.status === 403 ? "You do not have permission to complete this action."
+          : response.status === 404 ? "The requested information could not be found."
+            : response.status === 429 ? "Too many requests. Please wait a moment and try again."
+              : "We could not complete that request. Please check the information and try again.";
     throw new ApiError(message, response.status, data);
   }
   return data;

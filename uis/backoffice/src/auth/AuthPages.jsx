@@ -25,8 +25,8 @@ export function LoginPage({ navigate }) {
     try {
       await login(values.email.trim(), values.password);
       navigate("/");
-    } catch (cause) {
-      setError(cause.message || "Unable to sign in. Check your credentials and try again.");
+    } catch {
+      setError("Unable to sign in. Check your credentials and try again.");
     } finally { setLoading(false); }
   }
 
@@ -174,7 +174,7 @@ export function RegisterPage({ navigate }) {
     try {
       await register({ email: values.email.trim(), password: values.password, name: values.name.trim(), phone: values.phone.trim(), address: values.address.trim() });
     } catch (cause) {
-      setError(cause.status === 409 ? "An account with this email already exists. Sign in or use another email." : cause.message || "Registration failed. Please try again.");
+      setError(cause.status === 409 ? "An account with this email already exists. Sign in or use another email." : "We could not create your account. Check your details and try again.");
       setLoading(false);
       return;
     }
@@ -182,7 +182,7 @@ export function RegisterPage({ navigate }) {
       await login(values.email.trim(), values.password);
       navigate("/");
     } catch (cause) {
-      setError(`Your account was created, but automatic sign-in failed. Please sign in manually. ${cause.message || ""}`);
+      setError("Your account was created, but automatic sign-in failed. Please sign in manually.");
     } finally { setLoading(false); }
   }
 
@@ -226,9 +226,10 @@ export function ProfilePage() {
     setSaving(true); setError(""); setMessage("");
     try {
       const updated = await apiJson("/profiles/me", "PUT", { name: values.name.trim(), phone: values.phone.trim(), address: values.address.trim() });
+      if (!updated || typeof updated !== "object" || Array.isArray(updated)) throw new Error("Unexpected profile response");
       setValues({ name: updated.name || "", phone: updated.phone || "", address: updated.address || "" });
       setMessage("Profile saved successfully.");
-    } catch (cause) { setError(cause.status === 403 ? "You do not have permission to update this profile." : cause.message || "Could not save your profile."); }
+    } catch (cause) { setError(cause.status === 403 ? "You do not have permission to update this profile." : "Could not save your profile. Please try again."); }
     finally { setSaving(false); }
   }
 

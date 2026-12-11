@@ -15,15 +15,15 @@ export function CandidatesPageContent({ router, searchParams }) {
 		try {
 			setLoading(true);
 			setError('');
-			setCandidates(
-				(await apiService.getCandidates({
+			const result = await apiService.getCandidates({
 					search: search || undefined,
 					status: status || undefined,
 					stage: stage || undefined,
-				})) || [],
-			);
-		} catch (requestError) {
-			setError(requestError.message || 'Failed to load candidates');
+			});
+			if (!Array.isArray(result)) throw new Error('unexpected response');
+			setCandidates(result);
+		} catch {
+			setError('Candidates could not be loaded. Check your connection and try again.');
 		} finally {
 			setLoading(false);
 		}

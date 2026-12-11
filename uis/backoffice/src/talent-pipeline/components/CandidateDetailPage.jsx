@@ -17,9 +17,11 @@ export function CandidateDetailPage({ candidateId, router }) {
 		try {
 			setLoading(true);
 			setError('');
-			setCandidate(await apiService.getCandidateById(candidateId));
-		} catch (requestError) {
-			setError(requestError.message || 'Failed to load candidate');
+			const result = await apiService.getCandidateById(candidateId);
+			if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('unexpected response');
+			setCandidate(result);
+		} catch {
+			setError('Candidate details could not be loaded. Check your connection and try again.');
 		} finally {
 			setLoading(false);
 		}
@@ -32,6 +34,7 @@ export function CandidateDetailPage({ candidateId, router }) {
 	const save = async (data) => {
 		if (isNew) {
 			const created = await apiService.createCandidate(data);
+			if (!created?.id) throw new Error('The candidate was saved, but the profile could not be opened. Refresh and try again.');
 			router.push(`/candidates/${encodeURIComponent(created.id)}`);
 			return;
 		}

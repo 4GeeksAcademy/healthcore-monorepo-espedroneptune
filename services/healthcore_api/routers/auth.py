@@ -2,6 +2,8 @@
 
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+import json
+import logging
 from threading import Lock
 from typing import Annotated
 from urllib.parse import parse_qs, urlencode
@@ -23,9 +25,10 @@ from ..schemas.auth import (
     TokenResponse,
 )
 from ..services.auth import AuthService
-from ..services.email import send_password_reset_email
+from ..services.email import EmailDeliveryError, send_password_reset_email
 
 router = APIRouter(prefix="/auth")
+logger = logging.getLogger(__name__)
 FORGOT_PASSWORD_MESSAGE = "If that email address is registered, you will receive a password reset link shortly."
 _rate_lock = Lock()
 _forgot_attempts: dict[str, list[datetime]] = {}
@@ -70,7 +73,7 @@ async def login(request: Request, service: Annotated[AuthService, Depends(get_au
     else:
         try:
             credentials = LoginRequest.model_validate(await request.json())
-        except Exception as exc:
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail="Provide email and password") from exc
         email = str(credentials.email)
         password = credentials.password
@@ -145,7 +148,11 @@ def forgot_password(
         reset_url = f"{settings.frontend_base_url.rstrip('/')}/reset-password?{urlencode({'token': token})}"
         try:
             send_password_reset_email(email, reset_url, settings.password_reset_expire_minutes)
-        except Exception:
+        except EmailDeliveryError as exc:
+            logger.warning(
+                "Password reset email delivery failed (exception_type=%s)",
+                type(exc).__name__,
+            )
             service.database.invalidate_password_reset_tokens(user["id"])
     return MessageResponse(message=FORGOT_PASSWORD_MESSAGE)
 

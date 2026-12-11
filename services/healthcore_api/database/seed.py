@@ -209,33 +209,32 @@ def seed_database():
     
     inserted_count = 0
     skipped_count = 0
-    
-    print("🌱 Starting database seeding...\n")
-    
-    for supplier in SUPPLIERS_SEED:
-        name = supplier["name"]
-        country = supplier["country"]
-        
-        # Check if this supplier already exists (idempotency)
-        if db.supplier_exists_by_name_and_country(name, country):
-            print(f"⏭️  Skipping {name} ({country}) - already exists")
-            skipped_count += 1
-            continue
-        
-        # Add timestamp to new supplier records
-        supplier["updated_at"] = datetime.now().isoformat()
-        
-        # Insert into database
-        doc_id = db.insert_supplier(supplier)
-        print(f"✅ Inserted {name} ({country}) with ID {doc_id}")
-        inserted_count += 1
-    
-    print(f"\n📊 Seeding complete:")
-    print(f"   • Inserted: {inserted_count}")
-    print(f"   • Skipped: {skipped_count}")
-    print(f"   • Total: {inserted_count + skipped_count}")
-    
-    db.close()
+
+    try:
+        print("🌱 Starting database seeding...\n")
+
+        for seed_supplier in SUPPLIERS_SEED:
+            # Avoid mutating module-level seed definitions between runs.
+            supplier = dict(seed_supplier)
+            name = supplier["name"]
+            country = supplier["country"]
+
+            if db.supplier_exists_by_name_and_country(name, country):
+                print(f"⏭️  Skipping {name} ({country}) - already exists")
+                skipped_count += 1
+                continue
+
+            supplier["updated_at"] = datetime.now().isoformat()
+            doc_id = db.insert_supplier(supplier)
+            print(f"✅ Inserted {name} ({country}) with ID {doc_id}")
+            inserted_count += 1
+
+        print("\n📊 Seeding complete:")
+        print(f"   • Inserted: {inserted_count}")
+        print(f"   • Skipped: {skipped_count}")
+        print(f"   • Total: {inserted_count + skipped_count}")
+    finally:
+        db.close()
 
 
 if __name__ == "__main__":

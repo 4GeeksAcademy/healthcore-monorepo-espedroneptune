@@ -32,6 +32,7 @@ export function AuthProvider({ children }) {
     setToken(currentToken);
     try {
       const account = await apiRequest("/auth/me");
+      if (!account || typeof account !== "object" || Array.isArray(account)) throw new Error("The account response was invalid.");
       setUser(account);
       setStatus("authenticated");
       return account;
@@ -57,6 +58,7 @@ export function AuthProvider({ children }) {
     saveToken(result.access_token);
     try {
       const account = await apiRequest("/auth/me");
+      if (!account || typeof account !== "object" || Array.isArray(account)) throw new Error("The account response was invalid.");
       setUser(account);
       setStatus("authenticated");
       return account;

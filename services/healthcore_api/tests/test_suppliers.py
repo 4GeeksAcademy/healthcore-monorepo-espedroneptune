@@ -9,6 +9,7 @@ from services.healthcore_api.dependencies import get_supplier_database
 from services.healthcore_api.auth_dependencies import get_auth_database
 from services.healthcore_api.database.auth import AuthDatabase
 from services.healthcore_api.config import get_settings
+from services.healthcore_api.database import seed as supplier_seed
 
 
 @pytest.fixture
@@ -92,6 +93,11 @@ def test_supplier_crud_and_filtering(client):
         valid_supplier(categories=[]),
         valid_supplier(country="USA", currency="GBP"),
         valid_supplier(categories=["not_a_category"]),
+      valid_supplier(name="   "),
+      valid_supplier(contract_renewal_date="   "),
+      valid_supplier(contract_renewal_date="2025-02-30"),
+      valid_supplier(contact_email="   "),
+      valid_supplier(contact_email="not-an-email"),
     ],
 )
 def test_invalid_supplier_payloads_are_rejected(client, payload):
@@ -105,3 +111,22 @@ def test_missing_supplier_returns_404(client):
       assert response.status_code == 404
       assert response.json()["error"]["code"] == "NOT_FOUND"
       assert client.delete("/api/v1/suppliers/987654").status_code == 404
+
+
+def test_seed_database_closes_resource_when_seeding_fails(monkeypatch):
+      class FailingDatabase:
+            closed = False
+
+            def supplier_exists_by_name_and_country(self, _name, _country):
+                  raise RuntimeError("database read failed")
+
+            def close(self):
+                  self.closed = True
+
+      database = FailingDatabase()
+      monkeypatch.setattr(supplier_seed, "get_database", lambda: database)
+
+      with pytest.raises(RuntimeError, match="database read failed"):
+            supplier_seed.seed_database()
+
+      assert database.closed is True

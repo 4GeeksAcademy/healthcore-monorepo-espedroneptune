@@ -28,9 +28,13 @@ export default function Suppliers({ onBack }) {
     setLoading(true);
     try {
       setError("");
-      setSuppliers(await request("/suppliers"));
-    } catch (cause) {
-      setError(cause.message || "Could not load suppliers.");
+      const result = await request("/suppliers");
+      if (!Array.isArray(result) || result.some((supplier) => !supplier || typeof supplier !== "object" || Array.isArray(supplier))) {
+        throw new Error("unexpected response");
+      }
+      setSuppliers(result);
+    } catch {
+      setError("Could not load suppliers. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -48,8 +52,8 @@ export default function Suppliers({ onBack }) {
       await action();
       await reload();
       if (success) setMessage(success);
-    } catch (cause) {
-      setError(cause.message || "The supplier action failed.");
+    } catch {
+      setError("The supplier action could not be completed. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -87,18 +91,18 @@ export default function Suppliers({ onBack }) {
       return;
     }
     const target = editing;
-    await perform(() => request(`/suppliers/${target.id}/rate`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ monthly_rate: amount }) }), "Monthly rate updated.");
+    await perform(() => request(`/suppliers/${encodeURIComponent(target.id)}/rate`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ monthly_rate: amount }) }), "Monthly rate updated.");
     setEditing(null);
   }
 
   async function changeStatus(supplier) {
     const nextStatus = supplier.status === "active" ? "suspended" : "active";
-    await perform(() => request(`/suppliers/${supplier.id}/status`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) }), `Supplier ${nextStatus === "active" ? "activated" : "suspended"}.`);
+    await perform(() => request(`/suppliers/${encodeURIComponent(supplier.id)}/status`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) }), `Supplier ${nextStatus === "active" ? "activated" : "suspended"}.`);
   }
 
   async function remove(supplier) {
     if (!window.confirm(`Delete ${supplier.name}? This cannot be undone.`)) return;
-    await perform(() => request(`/suppliers/${supplier.id}`, { method: "DELETE" }), "Supplier deleted.");
+    await perform(() => request(`/suppliers/${encodeURIComponent(supplier.id)}`, { method: "DELETE" }), "Supplier deleted.");
   }
 
   return <main className="supplier-container">
