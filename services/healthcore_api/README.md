@@ -43,6 +43,39 @@ uv run python -m services.healthcore_api.database.seed
 
 The backoffice is a separate React/Vite app under `uis/backoffice`. Its supplier screen uses `http://localhost:8000/api/v1` by default; set `VITE_SUPPLIER_API_URL` to override that API base URL. Configure allowed browser origins with `HEALTHCORE_CORS_ORIGINS` as a JSON array, for example `HEALTHCORE_CORS_ORIGINS='["https://backoffice.example.com","https://admin.example.com"]'`. The defaults allow `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:5174`, and `http://127.0.0.1:5174`.
 
+## Medical supply inventory
+
+Inventory persistence uses PostgreSQL (including Supabase) through SQLModel. Set `DATABASE_URL` in the process environment or your untracked `.env` file to a PostgreSQL connection URL before starting inventory operations. Do not put credentials in source control or paste them into chat. The engine is lazy; app startup does not connect to the database. Inventory initialization creates only the `medical_supplies`, `supply_deliveries`, and `supply_consumptions` tables. Authentication accounts continue to live in TinyDB; no relational user table is created. Each authenticated TinyDB user has a stable internal UUID stored on movement records.
+
+After configuring the database URL, initialize the inventory tables and optionally add the briefing's sample catalogue/movements with:
+
+```bash
+uv run python -m scripts.seed_inventory
+```
+
+The seed utility is idempotent and requires at least one existing TinyDB user so seeded movements can refer to a real user UUID. Current stock is calculated from delivery quantities minus consumption quantities; it is not stored on the supply record. Do not run the seed utility against production unless the sample rows are intended there.
+
+All six `/inventory` routes require a bearer token:
+
+- `GET /inventory/products` — list supplies with computed stock.
+- `POST /inventory/products` — create a supply.
+- `GET /inventory/products/{supply_id}` — retrieve a supply and computed stock.
+- `POST /inventory/orders/inbound` — record a delivery.
+- `POST /inventory/orders/outbound` — record a consumption; requests exceeding available stock are rejected without recording a movement.
+- `GET /inventory/orders` — list delivery and consumption movements with nested supply details.
+
+Database-backed acceptance checks should use a dedicated, non-production Supabase project. The automated inventory tests use isolated SQLite databases and do not require or mutate Supabase.
+
+### Supabase verification (2026-12-20)
+
+The root `.env` was loaded by both the application database accessor and seed command; `.env` is ignored by Git. The connection and inventory operations were verified without printing the URL. Initialization created only the three inventory tables. Schema inspection found no public PostgreSQL `user`/`users` table and no persisted `medical_supplies.current_stock` column.
+
+The idempotent seed inserted **6 MedicalSupply, 4 SupplyDelivery, and 3 SupplyConsumption** records on its first run; a second run inserted **0** of each. Verified seeded balances from movement totals were: HCR-PPE-001 **150 − 25 = 125**, HCR-PPE-002 **80 − 10 = 70**, HCR-WND-001 **40 − 0 = 40**, and HCR-DIAG-001, HCR-DIAG-002, HCR-MED-001 each **0**. Movement rows had TinyDB user UUIDs.
+
+All six authenticated API paths were exercised against Supabase: list products (200), create product (201), get product (200), inbound movement (201), outbound movement (201), and list orders (200). Invalid consumption type and clinic ID returned 422. Over-consumption returned 400 with the required message and did not add a movement. A two-request concurrent attempt to consume one available unit returned one 201 and one 400; exactly one consumption committed and resulting stock was zero. The live checks used unique synthetic test records and did not delete or alter seeded/unrelated rows. Those additive smoke-test records remain in the database; observed final counts after these checks were 8 supplies, 6 deliveries, and 5 consumptions.
+
+Repository Python tests and coverage, and frontend test/build outcomes are recorded in the root `TESTING.md`; frontend commands could not run in the current shell because npm/Node is unavailable there.
+
 ## Authentication flow and endpoints
 
 `POST /users` registers an account at the `user` role, hashes its password with bcrypt, and creates a linked profile. Registration never accepts role assignment. `POST /auth/login` verifies the bcrypt hash and returns a signed HS256 JWT with the TinyDB user ID in `sub` and an `exp` claim. Tokens expire per `ACCESS_TOKEN_EXPIRE_MINUTES`. Send `Authorization: Bearer <access_token>` to protected routes. Inactive accounts cannot log in or use an existing token.

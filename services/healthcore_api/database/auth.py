@@ -4,6 +4,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from threading import RLock
 from typing import Any
+from uuid import uuid4
 
 from tinydb import Query, TinyDB
 
@@ -26,11 +27,19 @@ class AuthDatabase:
         self.password_reset_tokens = self.db.table("password_reset_tokens")
 
     def insert_user(self, user_data: dict[str, Any]) -> int:
-        return self.users.insert(user_data)
+        """Insert a TinyDB user with a stable UUID for audit foreign references."""
+        data = dict(user_data)
+        data.setdefault("uuid", str(uuid4()))
+        return self.users.insert(data)
 
     def get_user_by_id(self, user_id: int) -> dict[str, Any] | None:
         document = self.users.get(doc_id=user_id)
-        return self._with_id(document) if document is not None else None
+        if document is None:
+            return None
+        if "uuid" not in document:
+            self.users.update({"uuid": str(uuid4())}, doc_ids=[user_id])
+            document = self.users.get(doc_id=user_id)
+        return self._with_id(document)
 
     def get_user_by_email(self, email: str) -> dict[str, Any] | None:
         user = Query()
