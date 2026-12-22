@@ -1,0 +1,41 @@
+services:
+  ui:
+    build:
+      context: ./uis
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+      - "3001:3001"
+    volumes:
+      - ./uis/website:/workspace/uis/website
+      - ./uis/backoffice:/workspace/uis/backoffice
+      - ./src:/workspace/src:ro
+      - /workspace/uis/website/node_modules
+      - /workspace/uis/backoffice/node_modules
+    environment:
+      BACKEND_URL: http://backend:8000
+      VITE_HEALTHCORE_API_URL: ${VITE_HEALTHCORE_API_URL:-}
+      VITE_SUPPLIER_API_URL: ${VITE_SUPPLIER_API_URL:-}
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: ./services
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./services:/workspace/services
+      - ./packages:/workspace/packages:ro
+      - ./scripts:/workspace/scripts:ro
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-}
+      PASSWORD_RESET_SECRET_KEY: ${PASSWORD_RESET_SECRET_KEY:-}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      PASSWORD_RESET_EXPIRE_MINUTES: ${PASSWORD_RESET_EXPIRE_MINUTES:-30}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:3001}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      HEALTHCORE_CORS_ORIGINS: '${HEALTHCORE_CORS_ORIGINS:-["http://localhost:3000","http://localhost:3001"]}'

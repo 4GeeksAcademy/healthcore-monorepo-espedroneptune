@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 
 const workspaceRoot = fileURLToPath(new URL("../../", import.meta.url));
+const backendTarget = process.env.BACKEND_URL || "http://localhost:8000";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -11,23 +12,23 @@ export default defineConfig({
     fs: { allow: [workspaceRoot] },
     proxy: {
       "/api": {
-        target: "http://localhost:8000",
+        target: backendTarget,
         changeOrigin: true,
       },
       "/auth": {
-        target: "http://localhost:8000",
+        target: backendTarget,
         changeOrigin: true,
       },
       "/users": {
-        target: "http://localhost:8000",
+        target: backendTarget,
         changeOrigin: true,
       },
       "/profiles": {
-        target: "http://localhost:8000",
+        target: backendTarget,
         changeOrigin: true,
       },
       "/inventory": {
-        target: "http://localhost:8000",
+        target: backendTarget,
         changeOrigin: true,
       },
     },
